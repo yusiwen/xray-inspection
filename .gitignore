@@ -1,0 +1,6 @@
+book/
+.venv/
+__pycache__/
+data/
+labs/**/artifacts/
+.DS_Store
