@@ -1,0 +1,115 @@
+# 数字登记表。
+#
+# 一条 = 一个被写进书里的外部数字。门禁检查三件事：
+#   1. ref 指向 facts/refs.toml 里存在的条目；
+#   2. page 指向的页面里仍然能逐字找到 expect 里的每个字符串（数字被改了、被删了都会失败）；
+#   3. ref 的 recheck_by 没有过期。
+#
+# 它证明的是「页面上还写着登记过的值」，不证明「这个值本身是真的」。
+# 后者只能靠人重新打开来源看一眼，并把 refs.toml 的 verified 往前推——这是门禁管不了的部分，
+# 写在这里是为了不让人误以为绿了就代表数字有效。
+
+[[number]]
+id = "N01"
+ref = "R1"
+page = "src/appendix/datasets.md"
+expect = ["1905 张（训练 1142 / 验证 382 / 测试 381）", "480×480", "CC BY 4.0"]
+note = "轮胎数据集规模与许可"
+
+[[number]]
+id = "N02"
+ref = "R1"
+page = "src/appendix/datasets.md"
+expect = ["约 57 MB"]
+note = "包体大小，用来判断能不能随手下载"
+
+[[number]]
+id = "N03"
+ref = "R2"
+page = "src/appendix/datasets.md"
+expect = ["1054 张", "1536–3328", "1625–14600", "48×39 px"]
+note = "整幅扫描的尺寸分布与缺陷框大小，第 16 章切片参数的依据"
+
+[[number]]
+id = "N04"
+ref = "R3"
+page = "src/appendix/datasets.md"
+expect = ["commercial use are prohibited", "21100+"]
+note = "许可红线原文；21.100 是 GDXray+ 的规模口径"
+
+[[number]]
+id = "N05"
+ref = "R4"
+page = "src/appendix/datasets.md"
+expect = ["19407", "2727", "88 张带 mask", "3.5 GB"]
+note = "GDXray 各组规模，论文表格口径"
+
+[[number]]
+id = "N06"
+ref = "R5"
+page = "src/appendix/datasets.md"
+expect = ["356 缺陷 / 2979 正常", "230×630"]
+note = "KSDD2 规模"
+
+[[number]]
+id = "N07"
+ref = "R6"
+page = "src/appendix/datasets.md"
+expect = ["多数图无缺陷", "类别强不平衡"]
+note = "Severstal 的分布特征（译文，与 quote 同义）"
+
+[[number]]
+id = "N08"
+ref = "R7"
+page = "src/appendix/datasets.md"
+expect = ["12568", "1600×256"]
+note = "Severstal 规模与条带尺寸"
+
+[[number]]
+id = "N09"
+ref = "R10"
+page = "src/appendix/datasets.md"
+expect = ["1344 张"]
+note = "MT 数据集规模；同页也用了它在 58 类、8326 张上的结论"
+
+[[number]]
+id = "N10"
+ref = "R8"
+page = "src/08-inspectors-and-standards/index.md"
+expect = ["20–30 秒", "2500–3000 条", "3%–8%"]
+note = "节拍与人工漏检率；厂商宣传口径，第 8 章整章的前提"
+
+[[number]]
+id = "N11"
+ref = "J1"
+page = "src/08-inspectors-and-standards/index.md"
+expect = ["0.6–0.75"]
+note = "一致性经验区间，判断类，不是实测"
+
+[[number]]
+id = "N12"
+ref = "R9"
+page = "src/31-fusion-and-review-ui/index.md"
+expect = ["5%"]
+note = "行业对误报的期望上限，第 31 章阈值标定的参照"
+
+[[number]]
+id = "N13"
+ref = "R11"
+page = "src/05-the-xray-machine/index.md"
+expect = ["1819×11400"]
+note = "产线原图分辨率，第 5、16 章的共同前提"
+
+[[number]]
+id = "N14"
+ref = "R12"
+page = "src/04-where-defects-come-from/index.md"
+expect = ["2303", "49198"]
+note = "某厂的缺陷与合格样本量"
+
+[[number]]
+id = "N15"
+ref = "R13"
+page = "src/04-where-defects-come-from/index.md"
+expect = ["3366", "20000"]
+note = "另一家厂的口径，两组一起用来说明缺陷样本的稀有程度"

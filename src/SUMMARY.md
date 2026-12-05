@@ -59,10 +59,11 @@
 # 附录
 
 - [写作与格式约定](appendix/conventions.md)
-- [附录 G · 书写进度](appendix/progress.md)
 - [附录 A · 术语表（中英对照）](appendix/glossary.md)
 - [附录 B · 检查项—算法—指标对照表](appendix/inspection-map.md)
 - [附录 C · 公开数据集清单与许可](appendix/datasets.md)
 - [附录 D · 阅读清单：论文、标准与专利](appendix/reading.md)
 - [附录 E · 16 周学习计划](appendix/plan.md)
 - [附录 F · 失败模式案例集](appendix/failures.md)
+- [附录 G · 书写进度](appendix/progress.md)
+- [附录 H · 质量门禁](appendix/gate.md)

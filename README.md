@@ -6,7 +6,7 @@
 
 ## 现状
 
-结构（36 章 / 8 部分 / 16 个 Lab / 7 个附录）与每章的要点清单已定，正文待写。当前进度与"计划 / 实测"的区分见 [`src/index.md`](src/index.md)。
+结构（36 章 / 8 部分 / 16 个 Lab / 8 个附录 + 写作约定）与每章的要点清单已定，正文待写。当前进度与“计划 / 实测”的区分见 [`src/index.md`](src/index.md)。
 
 ## 读
 
@@ -26,13 +26,25 @@ nix develop --command mdbook serve --open  # flake 固定了 nixpkgs，devShell 
 ## 检查
 
 ```bash
-python3 scripts/probe.py              # 计数 + 结构检查
-python3 scripts/probe.py --progress   # 顺手重写附录 G 的进度表
+bash scripts/verify.sh                # 唯一入口：门禁自测 → 质量门禁 → 结构检查 → 构建
+python3 scripts/probe.py --progress   # 单独重写附录 G 的进度表
 ```
 
-从目录树数出章节数、Lab 数、计划与实测字数，检查 `SUMMARY.md` 的链接是否都能打开、每张表的竖线数是否与表头一致。退出码非零即有缺陷。
+四项按顺序跑，任一失败即非零退出并打印失败的步骤名：
+
+| 步骤 | 脚本 | 管什么 |
+|---|---|---|
+| 门禁自测 | `gate.py --selftest` | 九条规则都会真的报错（其中八条是反例） |
+| 质量门禁 | `gate.py` | 引用双向解析、数值漂移、复核到期、进度同步、中文标点、表格与链接 |
+| 结构检查 | `probe.py` | 章节数、Lab 数、计划与实测字数，全部从目录树数出来 |
+| 构建 | `mdbook build` | 书还能不能构建成静态站点 |
 
 **进度不手写。** 每章页首的 `**状态**` 是唯一的人工输入，[附录 G · 书写进度](src/appendix/progress.md) 里的表由 `--progress` 生成，页面上标了生成区间，手改会被下次生成覆盖。
+
+**引用与数字先登记再落笔。** 来源在 `facts/refs.toml`，数值在 `facts/numbers.toml`，正文用 `{R1}` 标记；门禁会检查标记能否解析、登记过的值是否还在页面上、复核日期是否已过。规则与盲区见[附录 H · 质量门禁](src/appendix/gate.md)。
+
+**当前没有接 CI**：`verify.sh` 是为 CI 写的（无参数、无网络、只写 `book/`），但仓库还没有远端与工作流。本地通过不等于 CI 通过，这句话不能省。
+
 
 ## 约定
 

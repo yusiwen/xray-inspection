@@ -1,0 +1,162 @@
+# 外部引用登记表。
+#
+# 本书每一条来自外部的说法都要在这里有一行；正文用 {R1} 这样的标记指向它。
+# 门禁（scripts/gate.py）检查：字段齐全、id 唯一、日期可解析、未被重新核过的条目过期即失败。
+#
+# kind 取值（影响门禁对 url 的要求）：
+#   dataset   数据集          必须有 url
+#   paper     论文/预印本      必须有 url
+#   standard  标准/规范       必须有 url
+#   industry  行业报道/厂商材料 必须有 url（并默认当作二手来源）
+#   secondary 第三方整理        必须有 url
+#   judgement 作者判断          不要求 url；quote 字段写判断本身
+#
+# recheck_by 是承诺复核的日期，不是许可到期日。过期条目会让门禁失败——
+# 那是提醒你回去看一眼，不是提醒你改日期。
+
+[[ref]]
+id = "R1"
+kind = "dataset"
+title = "Tyre defect data set（上海大学网络控制中心，Zenodo 11375446）"
+url = "https://zenodo.org/records/11375446"
+license = "CC BY 4.0"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "There are 1142 training set images, 382 validation set images and 381 test set images in this dataset. The resolution of each image is 480x480 pixels."
+note = "原始来源为百度 AI Studio 数据集 215731；引用时需署名"
+
+[[ref]]
+id = "R2"
+kind = "paper"
+title = "Defect Detection in Tire X-Ray Images: Conventional Methods Meet Deep Structures（arXiv 2402.18527）"
+url = "https://arxiv.org/abs/2402.18527"
+license = "arXiv non-exclusive"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "It consists of 1054 tire X-ray scans presented as grayscale images, annotated with bounding boxes to highlight two types of defects: blisters and wire defects."
+note = "正文另称 with the intention of making it publically accessible，但全文未见下载地址；不可当作可用数据"
+
+[[ref]]
+id = "R3"
+kind = "dataset"
+title = "GDXray（GRIMA, PUC Chile）仓库说明"
+url = "https://github.com/computervision-xray-testing/GDXray"
+license = "仅研究与教育用途，禁止再分发与商用"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "The X-ray images included in GDXray+ can be used free of charge for research and educational purposes only. Redistribution and commercial use are prohibited."
+note = "许可红线，见附录 C 第四节"
+
+[[ref]]
+id = "R4"
+kind = "paper"
+title = "GDXray: The Database of X-ray Images for Nondestructive Testing（J Nondestruct Eval, 2015）"
+url = "https://link.springer.com/article/10.1007/s10921-015-0315-7"
+license = "随论文，数据许可见 R3"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "In this paper, we present a new dataset consisting of 19,407 X-ray images. ... The group Castings contains 2727 X-ray images arranged in 67 series."
+
+[[ref]]
+id = "R5"
+kind = "dataset"
+title = "Kolektor Surface-Defect Dataset 2（KSDD2）"
+url = "https://www.vicos.si/resources/kolektorsdd2/"
+license = "研究用途（见原页）"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "The dataset consists of: 356 images with visible defects 2979 images without any defect image sizes of approximately 230 x 630 pixels"
+
+[[ref]]
+id = "R6"
+kind = "secondary"
+title = "Severstal 钢材缺陷数据集说明（Ultralytics 数据集页）"
+url = "https://platform.ultralytics.com/ultralytics/datasets/severstal"
+license = "Kaggle 竞赛条款（原始数据）"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "Grayscale camera images of steel sheet surfaces with anonymized defect types ... most images are defect-free and the defect types are strongly imbalanced."
+
+[[ref]]
+id = "R7"
+kind = "secondary"
+title = "Severstal 数据集规模（第三方仓库 README）"
+url = "https://github.com/MohitGoyal09/severstal-steel-defect-detection"
+license = "Kaggle 竞赛条款（原始数据）"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "The Severstal dataset contains 12,568 steel strip images (1600×256) with pixel-level masks for 4 defect classes."
+note = "二手来源；正式引用应回到 Kaggle 竞赛页核对"
+
+[[ref]]
+id = "R8"
+kind = "industry"
+title = "拓维信息轮胎 X 光 AI 质检系统报道（ZOL 转载）"
+url = "https://news.zol.com.cn/1150/11504820.html"
+license = "版权归原站；仅引用事实性数字"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "一条产线日产轮胎2500~3000条，每张X光图像的检测需20~30秒，检验员疲劳作业导致微小缺陷漏检率上升3%~8%"
+note = "厂商宣传材料，数字未经独立验证；本书引用时标注为引用，不当实测"
+
+[[ref]]
+id = "R9"
+kind = "industry"
+title = "选择 X 光轮胎自动缺陷识别软件的关键成功要素（橡胶机械网）"
+url = "http://cnrubbermachinery.com/tech/show.php?itemid=280"
+license = "版权归原站；仅引用事实性表述"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "期望误报率低于5%，当然，更期望漏报率为零"
+
+[[ref]]
+id = "R10"
+kind = "paper"
+title = "DyReCS-YOLO: A Dynamic Re-Parameterized Channel-Shuffle Network for Accurate X-Ray Tire Defect Detection（MDPI Electronics, 2025）"
+url = "https://www.mdpi.com/2079-9292/14/23/4570"
+license = "CC BY（MDPI 开放获取）"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "Experiments on an industrial X-ray tire dataset containing 8326 images across 58 defect categories demonstrate that DyReCS-YOLO achieves an mAP@0.5 of 0.741"
+
+[[ref]]
+id = "R11"
+kind = "paper"
+title = "Research on X-ray nondestructive defect detection method of tire based on dynamic Snake Convolution YOLO（Scientific Reports, 2024）"
+url = "https://www.nature.com/articles/s41598-024-80006-z"
+license = "CC BY"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "The resolution of the tire X-ray image obtained from the production line is 1819*11,400"
+
+[[ref]]
+id = "R12"
+kind = "paper"
+title = "Advancing Tire Safety: Explainable AI-Powered Foreign Object Defect Detection with Xception Networks and Grad-CAM（Applied Sciences, 2024）"
+url = "https://www.mdpi.com/2076-3417/14/10/4267"
+license = "CC BY"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "We collected 2303 defective tire X-ray images and 49,198 non-defective tire images."
+
+[[ref]]
+id = "R13"
+kind = "paper"
+title = "End-to-end tire defect detection model based on transfer learning techniques（Neural Computing and Applications, 2024）"
+url = "https://link.springer.com/article/10.1007/s00521-024-09664-4"
+license = "CC BY"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "we collected and labeled the dataset consisting of 3366 X-ray images of faulty tires and 20,000 images of qualified tires"
+note = "数据不公开（Pirelli 政策），仅可引用其规模与结论"
+
+[[ref]]
+id = "J1"
+kind = "judgement"
+title = "作者判断：质检员一致性通常落在 0.6–0.75"
+url = ""
+license = "—"
+verified = "2026-12-06"
+recheck_by = "2027-12-06"
+quote = "工业视觉质检中两位质检员对同一批图的一致性通常在 Kappa 0.6–0.75 之间；这是经验区间，任何项目都应自己实测后再引用"
+note = "判断类引用，不是外部事实；正文必须写成判断，不能写成实测"
