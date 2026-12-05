@@ -113,3 +113,10 @@ ref = "R13"
 page = "src/04-where-defects-come-from/index.md"
 expect = ["3366", "20000"]
 note = "另一家厂的口径，两组一起用来说明缺陷样本的稀有程度"
+
+[[number]]
+id = "N16"
+ref = "R2"
+page = "src/05-the-xray-machine/index.md"
+expect = ["1536–3328", "1625–14600"]
+note = "同一组数字在第二页出现；一个数字出现在几页就要登记几条，否则没被钉住的那页漂移无人发现"
