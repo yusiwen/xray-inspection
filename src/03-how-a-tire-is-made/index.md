@@ -37,7 +37,7 @@
 
 ### 要点 2 · 层结构：材料、厚度量级、在 X 光上的样子
 
-从内到外七层，每层的材料决定了它在图上的样子。下面这张表是量级，不是实测值：同一种规格换供应商、换配方，厚度能差两三成，所以表里的数只用来做「是不是差了一个数量级」的判断。
+从内到外七层，每层的材料决定了它在图上的样子。下面这张表是量级，不是实测值：同一种规格换供应商、换配方，厚度能差两三成，所以表里的数只用来做「是不是差了一个数量级」的判断。图 3-1 把下面这七层画成剖面：层序、厚度量级与纹理方向在一张图里对齐。
 
 内衬层（inner liner）是卤化丁基气密胶，0.5 到 1.5 mm，任务是保住气压。它不含钢丝，在图上是最均匀的一层，厚度不均会在内表面留下一条亮带——这条亮带常被误判成缺陷，其实它是工艺的常态。
 
@@ -62,6 +62,51 @@
 | 胎圈 | 钢丝圈加三角胶 | 断面 8–15 mm | 最暗最粗的一条带 |
 | 胎面 | 胎面胶 | 8–15 mm | 大片均匀暗区 |
 | 胎侧 | 胎侧胶 | 2–4 mm | 较薄、较亮 |
+<figure>
+<svg viewBox="0 0 820 420" width="100%" role="img" aria-label=" 轮胎胎冠剖面层结构：内衬层、胎体帘布、带束层、冠带层、胎面与胎圈 ">
+<text x="30" y="26" font-size="13" fill="currentColor">胎冠剖面（沿厚度方向，不按比例）</text>
+<path d="M 62 396 C 54 332 52 262 74 210 C 98 154 142 124 198 116 L 302 114 L 302 148 L 210 150 C 172 152 136 168 110 220 C 90 266 92 338 98 392 Z" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.6"/>
+<path d="M 186 122 C 226 117 264 115 302 114" fill="none" stroke="currentColor" stroke-width="10" stroke-opacity="0.30"/>
+<line x1="302" y1="108" x2="302" y2="156" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M 200 124 C 238 119 264 117 302 116" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+<path d="M 200 136 C 238 132 264 130 302 130" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+<circle cx="78" cy="386" r="13" fill="currentColor" fill-opacity="0.55" stroke="currentColor" stroke-width="1.2"/>
+<text x="196" y="70" font-size="12" fill="currentColor" text-anchor="middle">胎面 8–15 mm</text>
+<line x1="240" y1="104" x2="240" y2="78" stroke="currentColor" stroke-width="1"/>
+<text x="156" y="300" font-size="12" fill="currentColor">胎侧 2–4 mm</text>
+<line x1="100" y1="300" x2="150" y2="300" stroke="currentColor" stroke-width="1"/>
+<text x="156" y="344" font-size="12" fill="currentColor">内衬层 0.5–1.5 mm</text>
+<line x1="100" y1="344" x2="150" y2="344" stroke="currentColor" stroke-width="1"/>
+<text x="120" y="408" font-size="12" fill="currentColor">胎圈 断面 8–15 mm</text>
+<line x1="92" y1="390" x2="116" y2="400" stroke="currentColor" stroke-width="1"/>
+<rect x="188" y="104" width="120" height="52" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3" opacity="0.8"/>
+<path d="M 308 106 L 420 62 M 308 154 L 420 274" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3" opacity="0.6"/>
+<text x="424" y="34" font-size="13" fill="currentColor">剖面自外向内（上到下），厚度只标量级</text>
+<text x="612" y="52" font-size="12" fill="currentColor">X 光上的样子</text>
+<rect x="424" y="64" width="176" height="60" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="99" font-size="12" fill="currentColor">胎面胶 8–15 mm</text>
+<rect x="424" y="124" width="176" height="26" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="141" font-size="12" fill="currentColor">冠带层 0° 0.3–0.6 mm</text>
+<rect x="424" y="150" width="176" height="34" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="171" font-size="12" fill="currentColor">带束层① 1.0–2.0 mm</text>
+<rect x="424" y="184" width="176" height="34" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="205" font-size="12" fill="currentColor">带束层② 1.0–2.0 mm</text>
+<rect x="424" y="218" width="176" height="34" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="239" font-size="12" fill="currentColor">胎体帘布 0.8–1.5 mm</text>
+<rect x="424" y="252" width="176" height="28" fill="currentColor" fill-opacity="0.03" stroke="currentColor" stroke-width="1"/>
+<text x="432" y="271" font-size="12" fill="currentColor">内衬层 0.5–1.5 mm</text>
+<text x="612" y="99" font-size="12" fill="currentColor" opacity="0.85">大片均匀暗区</text>
+<text x="612" y="141" font-size="12" fill="currentColor" opacity="0.85">沿周向细线，常看不清</text>
+<text x="612" y="171" font-size="12" fill="currentColor" opacity="0.85">15°–30° 交叉斜线</text>
+<text x="612" y="205" font-size="12" fill="currentColor" opacity="0.85">与上一层反向交叉</text>
+<text x="612" y="239" font-size="12" fill="currentColor" opacity="0.85">近 90° 等距细线</text>
+<text x="612" y="271" font-size="12" fill="currentColor" opacity="0.85">均匀亮带，不含钢丝</text>
+<text x="424" y="312" font-size="12" fill="currentColor" opacity="0.85">带束层画两层：乘用车 2 层，载重胎 3 到 4 层</text>
+</svg>
+</figure>
+
+图 3-1 · 看层序与纹理方向：带束层是唯一成对反向交叉的斜线组，胎体近 90°，冠带层的 0° 纹理夹在带束与胎面之间。厚度只标量级，用来判断有没有差一个数量级。
+
 
 ### 要点 3 · 帘线的几何：角度、密度、搭接方向
 

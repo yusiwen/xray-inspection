@@ -95,8 +95,48 @@ IoF 没有阈值，这一点常被误抄成「IoA 与 IoF 都过 0.3 才收」�
 | F1 展开图 | 裁掉边缘无效区、按胎侧方向统一转 180°、可选重采样 | 1419×11200 | 规格配置 + 标定表 |
 | F2 tile | 展开图上的一个正方形块，块内坐标从 0 开始 | 512×512 | 切片器 |
 | F3 模型输入 | 训练/推理真正吃进去的张量，等比缩放加居中填充 | 640×640 | 训练配置 |
+<figure>
+<svg viewBox="0 0 900 430" width="100%" role="img" aria-label=" 四个坐标系与四个变换矩阵 M1 到 M4 ">
+<defs>
+<marker id="a161" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 Z" fill="currentColor"/>
+</marker>
+</defs>
+<text x="357" y="30" font-size="12" fill="currentColor" text-anchor="middle">M4 = M3 · M2 · M1（F0 → F3，端到端回投用它）</text>
+<path d="M 87 66 L 87 40 L 626 40 L 626 132" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a161)"/>
+<rect x="60" y="66" width="54" height="174" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.6"/>
+<rect x="228" y="80" width="54" height="150" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.6"/>
+<rect x="396" y="136" width="78" height="78" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.6"/>
+<rect x="576" y="136" width="100" height="100" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.6"/>
+<line x1="116" y1="150" x2="224" y2="150" stroke="currentColor" stroke-width="1.4" marker-end="url(#a161)"/>
+<text x="170" y="140" font-size="13" fill="currentColor" text-anchor="middle">M1 展开</text>
+<line x1="284" y1="155" x2="392" y2="168" stroke="currentColor" stroke-width="1.4" marker-end="url(#a161)"/>
+<text x="338" y="143" font-size="13" fill="currentColor" text-anchor="middle">M2 切片</text>
+<line x1="476" y1="175" x2="572" y2="182" stroke="currentColor" stroke-width="1.4" marker-end="url(#a161)"/>
+<text x="524" y="163" font-size="13" fill="currentColor" text-anchor="middle">M3 归一</text>
+<text x="87" y="260" font-size="12" fill="currentColor" text-anchor="middle">F0 原图</text>
+<text x="87" y="276" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.85">1819×11400</text>
+<text x="87" y="292" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.7">采集端</text>
+<text x="255" y="260" font-size="12" fill="currentColor" text-anchor="middle">F1 展开图</text>
+<text x="255" y="276" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.85">1419×11200</text>
+<text x="255" y="292" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.7">规格配置 + 标定表</text>
+<text x="435" y="260" font-size="12" fill="currentColor" text-anchor="middle">F2 tile</text>
+<text x="435" y="276" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.85">512×512</text>
+<text x="435" y="292" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.7">切片器</text>
+<text x="626" y="260" font-size="12" fill="currentColor" text-anchor="middle">F3 模型输入</text>
+<text x="626" y="276" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.85">640×640</text>
+<text x="626" y="292" font-size="12" fill="currentColor" text-anchor="middle" opacity="0.7">训练配置</text>
+<text x="60" y="324" font-size="12" fill="currentColor">M1：裁剪 + 可选 180°（平移项 w−1）+ 可选重采样，s1 为 1 时不缩放</text>
+<text x="60" y="348" font-size="12" fill="currentColor">M2：纯整数平移 shift(−tx, −ty)，不缩放，所以回映射误差应当是位零 0.0</text>
+<text x="60" y="372" font-size="12" fill="currentColor">M3：scale(1.25) + 居中填充（正方形输入时填充项为 0），平移项 0.5·s − 0.5</text>
+<text x="60" y="396" font-size="12" fill="currentColor">逆矩阵不是第五个矩阵：回映射 = 逆(M4)，断言 1 钉 0.0，断言 7 钉复合链小于 1e-9</text>
+</svg>
+</figure>
 
-四个矩阵分别是：**M1 展开**（F0→F1，裁剪、可选 180°、可选重采样）、**M2 切片**（F1→F2，纯整数平移）、**M3 归一**（F2→F3，等比缩放加填充）、**M4 总矩阵**（F0→F3，等于 M3·M2·M1）。M4 不是新变换，它是前三者的乘积；写它的唯一理由是端到端回投和校验，凡是手写一遍 M4 的代码，最后多半和三个分量对不上（判断）。
+图 16-1 · 看一张标注从 F0 走到 F3 要过哪三道手：M1 改内容（裁剪、可能 180°、可能重采样），M2 只做整数平移，M3 只缩放加填充。M4 是这三者的乘积，所以它只能被算出来，不能被手写——手写的那份迟早和分量对不上。
+
+
+四个矩阵分别是：**M1 展开**（F0→F1，裁剪、可选 180°、可选重采样）、**M2 切片**（F1→F2，纯整数平移）、**M3 归一**（F2→F3，等比缩放加填充）、**M4 总矩阵**（F0→F3，等于 M3·M2·M1）。M4 不是新变换，它是前三者的乘积；写它的唯一理由是端到端回投和校验，凡是手写一遍 M4 的代码，最后多半和三个分量对不上（判断）。图 16-1 把它画成一条链：三个分量矩阵各自只做一件事。
 
 本节的 tile 与模型输入都是正方形，所以 M3 里的填充项恒为 0（640 = 512 × 1.25）；公式里留着它，是为了你换成 640×384 这类非正方形输入时不用改代码。
 

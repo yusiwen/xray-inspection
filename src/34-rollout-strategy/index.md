@@ -63,6 +63,41 @@ S1 通常是四个阶段里最长的一段，这一点和直觉相反。原因�
 
 第二条纪律：**门槛必须在上线前写进方案，带日期**。上线之后按当时数据改门槛，等于没有门槛。如果某个门槛定错了，就写一份变更记录，说明为什么改、谁批的，而不是悄悄把 95% 改成 90%。
 
+<svg viewBox="0 0 720 376" role="img" xmlns="http://www.w3.org/2000/svg">
+<path d="M 20 250 L 20 200 L 170 200 L 170 155 L 340 155 L 340 110 L 510 110 L 510 65 L 680 65 L 680 250 Z" fill="none" stroke="currentColor" stroke-opacity="0.7" stroke-width="2"/>
+<text x="28" y="192" font-size="14" fill="currentColor" font-weight="600">S0 只记录</text>
+<text x="28" y="224" font-size="12" fill="currentColor" fill-opacity="0.85">判定留证，不进界面</text>
+<text x="198" y="147" font-size="14" fill="currentColor" font-weight="600">S1 只标记</text>
+<text x="198" y="179" font-size="12" fill="currentColor" fill-opacity="0.85">进复核界面，给建议</text>
+<text x="368" y="102" font-size="14" fill="currentColor" font-weight="600">S2 单规格放行</text>
+<text x="368" y="134" font-size="12" fill="currentColor" fill-opacity="0.85">只拦该规格</text>
+<text x="538" y="57" font-size="14" fill="currentColor" font-weight="600">S3 全量</text>
+<text x="538" y="89" font-size="12" fill="currentColor" fill-opacity="0.85">全规格拦停</text>
+<text x="680" y="34" font-size="12" fill="currentColor" fill-opacity="0.7" text-anchor="end">时间与放量方向 →</text>
+<line x1="20" y1="250" x2="680" y2="250" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="20" y="274" font-size="12" fill="currentColor" fill-opacity="0.7">每阶退出条件：指标、样本量、签字人三项齐了才进下一阶</text>
+<text x="20" y="296" font-size="12" fill="currentColor" font-weight="600">S0→S1</text>
+<text x="20" y="312" font-size="12" fill="currentColor">一致率 ≥95%</text>
+<text x="20" y="329" font-size="12" fill="currentColor">2 000 胎样本</text>
+<text x="20" y="346" font-size="12" fill="currentColor">漏检 ≤ 目标一半</text>
+<text x="20" y="363" font-size="12" fill="currentColor">签字：质量工程师</text>
+<text x="190" y="296" font-size="12" fill="currentColor" font-weight="600">S1→S2</text>
+<text x="190" y="312" font-size="12" fill="currentColor">复核工时降 ≥30%</text>
+<text x="190" y="329" font-size="12" fill="currentColor">（连续 2 周）</text>
+<text x="190" y="346" font-size="12" fill="currentColor">标记认可 ≥90%</text>
+<text x="190" y="363" font-size="12" fill="currentColor">误报 ≤5%</text>
+<text x="360" y="296" font-size="12" fill="currentColor" font-weight="600">S2→S3</text>
+<text x="360" y="312" font-size="12" fill="currentColor">2 周无 P1 事故</text>
+<text x="360" y="329" font-size="12" fill="currentColor">拦截确认 100%</text>
+<text x="360" y="346" font-size="12" fill="currentColor">复核改判 ≤10%</text>
+<text x="530" y="296" font-size="12" fill="currentColor" font-weight="600">S3</text>
+<text x="530" y="312" font-size="12" fill="currentColor">终点，无退出条件</text>
+<text x="530" y="329" font-size="12" fill="currentColor">进入稳态运维</text>
+<text x="530" y="346" font-size="12" fill="currentColor">（第 35 章）</text>
+</svg>
+
+图 34-1 · 往上走一级，系统能改变的动作就多一分，代价是多一组指标门槛；每阶退出条件写在下面那一列，签字才算过。
+
 ### 要点 3 · 阴影模式的价值：拿到真实分布、标定阈值、发现标注没覆盖的缺陷
 
 阴影期系统在跑，但结果不进界面、不改变任何动作。很多人觉得这是浪费时间，因为“反正没人看”。它做的三件事，别处做不了。

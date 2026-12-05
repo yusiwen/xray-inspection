@@ -70,6 +70,45 @@ Lab 13 把这个动作写成了一个参数：`--fp-budget 15` 会让 harness �
 
 这两个数必须取自同一个工作点：先按误报预算在曲线上定阈值，再在这个阈值上数漏检轮胎与误报轮胎。阈值换了，两个数一起变——Lab 13 的 demo 里，预算从每千条 15 放到 30，阈值从 0.65 掉到 0.50，轮胎级漏检从 3.8% 降到 2.1%，误报从 10.0 涨到 25.0。这就是为什么单点数字没有意义：它背后藏着一次没人写出来的取舍。
 
+<svg viewBox="0 0 720 366" role="img" xmlns="http://www.w3.org/2000/svg">
+<text x="80" y="30" font-size="13" fill="currentColor">漏检率 %</text>
+<text x="660" y="292" font-size="13" fill="currentColor" text-anchor="end">每千条误报（个）</text>
+<line x1="80" y1="182" x2="660" y2="182" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="2 5"/>
+<line x1="80" y1="114" x2="660" y2="114" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="2 5"/>
+<line x1="80" y1="46" x2="660" y2="46" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="2 5"/>
+<line x1="273" y1="46" x2="273" y2="250" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="2 5"/>
+<line x1="467" y1="46" x2="467" y2="250" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="2 5"/>
+<line x1="80" y1="250" x2="660" y2="250" stroke="currentColor" stroke-opacity="0.85"/>
+<line x1="80" y1="46" x2="80" y2="250" stroke="currentColor" stroke-opacity="0.85"/>
+<line x1="76" y1="250" x2="80" y2="250" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="72" y="254" font-size="12" fill="currentColor" text-anchor="end">0</text>
+<line x1="76" y1="182" x2="80" y2="182" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="72" y="186" font-size="12" fill="currentColor" text-anchor="end">2</text>
+<line x1="76" y1="114" x2="80" y2="114" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="72" y="118" font-size="12" fill="currentColor" text-anchor="end">4</text>
+<line x1="76" y1="46" x2="80" y2="46" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="72" y="50" font-size="12" fill="currentColor" text-anchor="end">6</text>
+<line x1="80" y1="250" x2="80" y2="254" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="80" y="268" font-size="12" fill="currentColor" text-anchor="middle">0</text>
+<line x1="273" y1="250" x2="273" y2="254" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="273" y="268" font-size="12" fill="currentColor" text-anchor="middle">10</text>
+<line x1="467" y1="250" x2="467" y2="254" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="467" y="268" font-size="12" fill="currentColor" text-anchor="middle">20</text>
+<line x1="660" y1="250" x2="660" y2="254" stroke="currentColor" stroke-opacity="0.85"/>
+<text x="660" y="268" font-size="12" fill="currentColor" text-anchor="middle">30</text>
+<line x1="370" y1="46" x2="370" y2="250" stroke="currentColor" stroke-opacity="0.75" stroke-dasharray="5 4"/>
+<text x="370" y="40" font-size="12" fill="currentColor" text-anchor="middle">误报预算 15</text>
+<path d="M 150 74 C 170 82, 236 109, 273 121 C 310 133, 338 141, 370 148 C 402 155, 435 160, 467 165 C 499 170, 534 175, 563 179 C 592 183, 627 186, 640 187" fill="none" stroke="currentColor" stroke-width="2"/>
+<circle cx="273" cy="121" r="4.5" fill="currentColor"/>
+<circle cx="563" cy="179" r="4.5" fill="currentColor"/>
+<text x="273" y="107" font-size="13" fill="currentColor" text-anchor="middle">①</text>
+<text x="563" y="165" font-size="13" fill="currentColor" text-anchor="middle">②</text>
+<text x="80" y="326" font-size="13" fill="currentColor">① 阈值 0.65：漏检 3.8%，每千条误报 10.0 —— 在预算内，选它</text>
+<text x="80" y="350" font-size="13" fill="currentColor">② 阈值 0.50：漏检 2.1%，每千条误报 25.0 —— 超预算，不放</text>
+</svg>
+
+图 24-1 · 同一个模型把阈值从 0.65 放到 0.50，工作点沿曲线向右下滑：误报从每千条 10.0 涨到 25.0，越过预算线，只换回 1.7 个点的漏检。选点先看预算线，再看线内的召回。
+
 为什么按轮胎：客户按条赔钱，不按图。同一条轮胎有四张片子，图级指标会把一次漏检稀释成四分之一，而事故不会因为你拍了四张就变小。
 
 为什么两个数必须一起报：它们是一对坐标。只看漏检，你可以把阈值压到 0，每条轮胎报一百个框，漏检接近零；只看误报，你可以什么都不报，误报为零。任何单个数字都可以被另一个方向的极端取值刷出来，所以“漏检 3.8% @ 每千条 10.0 个误报”才是完整的一句话，缺一半就没有意义。同一个道理也解释了 mAP：两个 mAP 都是 0.74 的模型，在同一个固定误报预算上可以差 4 个点的轮胎级漏检，因为 mAP 把整条曲线压成了一个数。

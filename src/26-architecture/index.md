@@ -27,11 +27,41 @@
 
 ### 要点 1 · 九段：采集 → 预处理 → ROI 划分 → 切片 → 三路算法 → 证据融合 → 轮胎级判定 → 复核 → 集成
 
-这九个名字是后面所有讨论的坐标系。前四段把一张原始图变成一批「可以问问题」的小块：采集（acquisition）从探测器拿帧并配上元数据，预处理（preprocessing）做平场校正、去噪、灰度归一，ROI 划分按规格模板切出胎冠、胎侧、胎圈各区，切片（tiling）把长条图切成模型能吃的块。中间一段是三路性质完全不同的算法：A 类纹理异常、B 类几何测量、C 类层序规则，它们共用输入，不共用输出格式。后四段把一个数变成一个动作：融合把各检查项的证据合成结论，轮胎级判定决定合格、不合格还是待复核，复核让人改判并留下理由，集成把结论变成 PLC 信号和 MES 记录。
+这九个名字是后面所有讨论的坐标系。前四段把一张原始图变成一批「可以问问题」的小块：采集（acquisition）从探测器拿帧并配上元数据，预处理（preprocessing）做平场校正、去噪、灰度归一，ROI 划分按规格模板切出胎冠、胎侧、胎圈各区，切片（tiling）把长条图切成模型能吃的块。中间一段是三路性质完全不同的算法：A 类纹理异常、B 类几何测量、C 类层序规则，它们共用输入，不共用输出格式。后四段把一个数变成一个动作：融合把各检查项的证据合成结论，轮胎级判定决定合格、不合格还是待复核，复核让人改判并留下理由，集成把结论变成 PLC 信号和 MES 记录。图 26-1 把这九段排成三组，并在每段下面写了它的典型失败。
 
-九段里只有四段的输出是确定性的——预处理、切片、融合、判定，同样的输入永远给同样的输出。另外五段各有外部依赖：ROI 划分靠规格配置，采集靠探测器，三路算法靠权重与显存，复核靠人，集成靠 PLC 与网络。
+<figure>
+<svg viewBox="0 0 820 430" width="100%" role="img" aria-label=" 九段管线 ">
+<text x="44" y="40" font-size="13" fill="currentColor">组 1 · 把原图变成可问问题的区域</text>
+<rect x="44" y="50" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="56" y="63" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/><text x="74" y="73" font-size="13" fill="currentColor">1 采集</text><text x="56" y="100" font-size="12" fill="currentColor" opacity="0.85">失败：触发丢失、双帧</text>
+<rect x="296" y="50" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="308" y="63" width="9" height="9" fill="currentColor"/><text x="326" y="73" font-size="13" fill="currentColor">2 预处理</text><text x="308" y="100" font-size="12" fill="currentColor" opacity="0.85">失败：平场过期、局部过曝</text>
+<rect x="548" y="50" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="560" y="63" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/><text x="578" y="73" font-size="13" fill="currentColor">3 ROI 划分</text><text x="560" y="100" font-size="12" fill="currentColor" opacity="0.85">失败：规格未知、配准失败</text>
+<path d="M 744 84 H 772 V 130 H 26 V 194 H 40" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a261)"/>
+<text x="44" y="152" font-size="13" fill="currentColor">组 2 · 从块到证据</text>
+<rect x="44" y="162" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="56" y="175" width="9" height="9" fill="currentColor"/><text x="74" y="185" font-size="13" fill="currentColor">4 切片</text><text x="56" y="212" font-size="12" fill="currentColor" opacity="0.85">失败：坐标算错（静默）</text>
+<rect x="296" y="162" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="308" y="175" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/><text x="326" y="185" font-size="13" fill="currentColor">5 三路算法</text><text x="308" y="212" font-size="12" fill="currentColor" opacity="0.85">失败：权重未加载、显存不足</text>
+<rect x="548" y="162" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="560" y="175" width="9" height="9" fill="currentColor"/><text x="578" y="185" font-size="13" fill="currentColor">6 证据融合</text><text x="560" y="212" font-size="12" fill="currentColor" opacity="0.85">失败：缺一路证据、规则冲突</text>
+<path d="M 744 196 H 772 V 242 H 26 V 306 H 40" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a261)"/>
+<text x="44" y="264" font-size="13" fill="currentColor">组 3 · 从证据到动作</text>
+<rect x="44" y="274" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="56" y="287" width="9" height="9" fill="currentColor"/><text x="74" y="297" font-size="13" fill="currentColor">7 轮胎级判定</text><text x="56" y="324" font-size="12" fill="currentColor" opacity="0.85">失败：配置版本不一致</text>
+<rect x="296" y="274" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="308" y="287" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/><text x="326" y="297" font-size="13" fill="currentColor">8 复核</text><text x="308" y="324" font-size="12" fill="currentColor" opacity="0.85">失败：复核超时、复核员不在</text>
+<rect x="548" y="274" width="196" height="68" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.4"/><rect x="560" y="287" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/><text x="578" y="297" font-size="13" fill="currentColor">9 集成</text><text x="560" y="324" font-size="12" fill="currentColor" opacity="0.85">失败：网络断、PLC 忙</text>
+<text x="44" y="378" font-size="12" fill="currentColor">实心方块：确定性段，出错是 bug，不重试　　空心方块：外部依赖段，要超时、重试、降级</text>
+<text x="44" y="404" font-size="12" fill="currentColor" opacity="0.8">每段下面是它的典型失败，逐条取自本章第 2 条的契约表</text>
+<defs>
+<marker id="a261" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 Z" fill="currentColor"/>
+</marker>
+</defs>
+</svg>
+</figure>
 
-这个区分不是分类癖，它决定重试策略。**确定性段出错是 bug，重试没有意义，只会把 bug 藏起来**；外部依赖段出错是常态，必须有重试、超时和降级。后面第 33 章会把这条落成一张故障表，但你现在就该把它写进代码结构：确定性函数不接 retry 装饰器，外部调用一律带超时。
+图 26-1 · 九段按三段一组读，组与组之间只过一种东西（块、证据、结论）；每段下面那句是它的典型失败。
+
+
+
+九段里只有四段的输出是确定性的——预处理、切片、融合、判定；另外五段各有外部依赖：ROI 靠规格配置，采集靠探测器，算法靠权重与显存，复核靠人，集成靠 PLC 与网络。
+
+这个区分不是分类癖，它决定重试策略：**确定性段出错是 bug，重试只会把 bug 藏起来**；外部依赖段出错是常态，必须有重试、超时和降级。所以确定性函数不接 retry 装饰器，外部调用一律带超时。
 
 节拍上你只有 20–30 秒{R8}，而其中真正属于算法的只有几秒。一张整幅展开图（第 5 章）走完前三段约 2 秒，切出两三百个 tile，三路算法在当时的主流单卡上 3–8 秒，融合与判定不到 10 毫秒（判断：这四个数是我按一张整幅图加单卡推理的配置估的，图更大或 tile 更密就要重算），剩下的时间是传图、写盘和等人。比例关系很少变：**时间几乎全花在切片与推理，判定本身便宜到可以反复重算**——这一点是第 31 章敢做「改判后立即重算全部检查项」的前提。
 
@@ -61,7 +91,7 @@
 
 **这条约定要用一条端到端测试钉住。** 做法是造一张合成图，让九段完整跑一遍，然后逐段注入失败：把权重文件改名（三路算法失败）、把规格 id 写成一个不存在的值（ROI 划分失败）、把 PLC 的地址指向一个拒绝连接的口。每一次都断言两件事——记录里该检查项的状态是「未检查」，最终结论不是「合格」。这条测试比任何架构文档都管用，因为它在每次提交时都会提醒你：失败路径还通不通。
 
-**三、重试只发生在幂等段。** 采集重试一次会拿到第二张图，两张不一样，所以重试要带「丢弃前一张」的语义；集成重试必须幂等，同一个 `tire_id` 重发两次，MES 那边只能记一条。判定段永不重试——它没有外部依赖，出错就是代码错，重试只会把同样的错误做得更隐蔽。
+**三、重试只发生在幂等段。** 采集重试一次会拿到第二张图，两张不一样，所以重试要带「丢弃前一张」的语义；集成重试必须幂等，同一个 `tire_id` 重发两次，MES 那边只能记一条。判定段永不重试——它没有外部依赖，出错就是代码错。
 
 ### 要点 3 · 为什么要“检查项”这一层：它是业务语言与算法之间唯一稳定的接口
 
@@ -91,7 +121,7 @@ rules:
 
 ### 要点 4 · 配置三层：设备层（像素当量、增益）、规格层（模板、ROI、公差）、检查项层（算法、阈值、等级）
 
-三层的划分标准不是「谁的数据」，是**变更频率与维护人**。设备层随探测器换、随重新标定变；规格层随新规格上线变；检查项层随算法与质量标准变。三者的维护人是三个不同岗位，所以必须是三个文件、三个 owner。
+三层的划分标准不是「谁的数据」，是**变更频率与维护人**：设备层随探测器与标定变，规格层随新规格上线变，检查项层随算法与质量标准变，三个岗位各管一个文件。
 
 | 层 | 文件 | 谁维护 | 变更频率 |
 |---|---|---|---|
@@ -151,11 +181,11 @@ rules:
 
 **公差属于规格层。** 同一个检查项在两个规格上公差不同是常态，不是例外。
 
-**配置要在加载时校验，不是在使用时。** 每个字段有类型、单位、合理区间：`pixel_scale_x` 必须在 0.02–0.5 mm/px 之间，`gain` 必须为正，ROI 必须落在图内且面积大于零。少了这层校验，一个手误就变成产线上的静默错误——把 `0.10` 打成 `0.010`，所有长度量都小十倍，所有尺寸类判定全部通过，系统看起来一切正常，直到客户拿卡尺量出问题。校验失败要在启动时直接退出并打印哪个文件哪一行，而不是降级运行。
+**配置要在加载时校验，不是在使用时。** 每个字段有类型、单位、合理区间，校验失败就在启动时退出并打印哪个文件哪一行，而不是降级运行。少了这层校验，一个手误就变成产线上的静默错误——把 `0.10` 打成 `0.010`，所有长度量都小十倍，所有尺寸类判定全部通过，直到客户拿卡尺量出问题。
 
 合并顺序固定为 device → spec → item，后一层只写差异。判定记录里每层各存一个哈希，再加一个联合哈希（第 5 条），这样「昨天和今天判定不同」能立刻定位到是哪层配置变了。
 
-这三层读成一个字典，是一个二十来行的函数，值得先写出来再写别的。它加载、校验、合并、算哈希，任何一层缺字段就在启动时退出：
+这三层读成一个字典是二十来行的函数：加载、校验、合并、算哈希，任何一层缺字段就在启动时退出。
 
 ```python
 import json
@@ -251,13 +281,13 @@ config_hash=5d369ae39747  pixel_scale_x=0.1  spec=205-55R16  item=cord_geometry
 
 **回放（replay）** 的定义要写死：给定原图与配置快照，重跑九段，确定性段的输出必须逐字节一致（用一个断言检查），模型段在同权重、同推理库版本下允许末位浮点差。做不到逐字节一致，说明你在某处用了随机数、时间戳或全局状态——这三样都是缓存污染的老来源。
 
-**结论永久留，中间产物按策略留。** 一条判定记录的 JSON 只有几 KB，可以全部留着；一次判定的中间产物（tile、热图、掩膜）是几百 MB，留三十天足够覆盖绝大多数追溯与投诉。两者的保留期分开配，别用同一个数字——用结论的保留期管中间产物，磁盘会在第三个月满；反过来，用中间产物的保留期管结论，你就永远回答不了「去年这批为什么判不合格」。
+**结论永久留，中间产物按策略留。** 一条判定记录的 JSON 只有几 KB，可以全部留着；中间产物（tile、热图、掩膜）是几百 MB，留三十天足够覆盖绝大多数追溯。两者的保留期分开配——用结论的保留期管中间产物，磁盘会在第三个月满。
 
 反例很贵：只存了「不合格」和一张缩略图。半年后客户抽检，问这批为什么判不合格，你打开记录，只有一个红框和 0.83 的置信度，说不出量到了多少、阈值是多少、用的哪版模板。于是整批货回去复检——复检的是货，丢的是系统的可信度。
 
 ### 要点 6 · 服务拆分：单进程够用还是必须拆；拆的判据是故障域而不是时髦
 
-先给结论：**一个工位、一个规格的项目，单进程加一个推理子进程就够。** 理由是算术：节拍 20–30 秒{R8}，一张图从进到出几秒，余量大到可以容忍偶尔的垃圾回收停顿。这时候上六个微服务，你换来的是三样东西：服务发现、消息重复、跨服务追踪，而这三样都要人维护。
+先给结论：**一个工位、一个规格的项目，单进程加一个推理子进程就够。** 理由是算术：节拍 20–30 秒{R8}，一张图从进到出几秒，余量大到可以容忍偶尔的垃圾回收停顿。这时候上六个微服务，换来的是服务发现、消息重复、跨服务追踪，三样都要人维护。
 
 拆的判据是**故障域（failure domain）**，只有三条：
 
@@ -267,13 +297,13 @@ config_hash=5d369ae39747  pixel_scale_x=0.1  spec=205-55R16  item=cord_geometry
 
 **三、发布节奏不同。** 模型一周一版，采集驱动一年不动。同进程发布，每次换模型都要停采集。
 
-按这三条筛，一个真实项目最后是五个可执行体：采集（绑设备、C++ 或厂商 SDK）、推理服务（GPU、队列）、判定与融合（Python，纯函数，和推理同机也可以）、复核界面（web）、集成 agent（贴 PLC，独立进程，因为它必须能在主系统挂掉时继续把结果送出去）。这五个之间的边界，正好对应九段里那几处外部依赖。
+按这三条筛，一个真实项目最后是五个可执行体：采集、推理服务、判定与融合、复核界面、集成 agent。这五个之间的边界，正好对应九段里那几处外部依赖。
 
 反例：两个人、一个工位，先搭了六个微服务加一个消息队列，三个月里大半时间在做服务注册、重试去重和日志串联，检查项只做了一个。**拆分是为了让故障不扩散，不是为了让人看见你在做架构。**
 
 ### 要点 7 · 目录与命名：一屏能看懂的树，比漂亮的架构图有用
 
-目录结构就是架构图的可执行版本。下面这棵树，新人应该能在三分钟内找到「哪个文件决定了这个阈值」：
+目录结构就是架构图的可执行版本，新人应该能在三分钟内找到「哪个文件决定这个阈值」：
 
 ```text
 tire-xray/
@@ -295,7 +325,7 @@ tire-xray/
 
 **run 目录按 tire_id 组织。** 一次判定的所有产物落在 `runs/<日期>/<tire_id>/` 下，回放时不用查数据库。这个目录会长得很快（一张整幅图加工中间产物几百 MB），所以要有一条保留策略，且策略是配置，不是硬编码。
 
-**新人测试。** 找一个没参与的人，给他一个任务：把「帘线角度公差」从 1.5° 改成 2.0°。三分钟内改对，目录合格；他要问你三个问题才找到，说明目录在按你的记忆组织，而不是按系统的结构组织。这个测试一周内做一次，比画一张漂亮的架构图便宜得多。
+**新人测试。** 找一个没参与的人，把「帘线角度公差」从 1.5° 改成 2.0°：三分钟改对，目录合格；他要问三个问题才找到，说明目录按你的记忆组织。
 
 **配置按三层分目录，文件名就是 id。** `specs/205-55R16.yaml` 与 `spec_id` 一致，`items/cord_geometry.yaml` 与 `item_id` 一致。人能凭记忆找文件，代码能凭 id 找文件，两者不冲突。
 
