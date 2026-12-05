@@ -26,10 +26,13 @@ nix develop --command mdbook serve --open  # flake 固定了 nixpkgs，devShell 
 ## 检查
 
 ```bash
-python3 scripts/probe.py
+python3 scripts/probe.py              # 计数 + 结构检查
+python3 scripts/probe.py --progress   # 顺手重写附录 G 的进度表
 ```
 
-从目录树数出章节数、Lab 数、计划字数，并检查 `SUMMARY.md` 的链接是否都能打开、每张表的竖线数是否与表头一致。退出码非零即有缺陷。
+从目录树数出章节数、Lab 数、计划与实测字数，检查 `SUMMARY.md` 的链接是否都能打开、每张表的竖线数是否与表头一致。退出码非零即有缺陷。
+
+**进度不手写。** 每章页首的 `**状态**` 是唯一的人工输入，[附录 G · 书写进度](src/appendix/progress.md) 里的表由 `--progress` 生成，页面上标了生成区间，手改会被下次生成覆盖。
 
 ## 约定
 
