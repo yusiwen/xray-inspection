@@ -16,9 +16,11 @@
 
 ## 构建
 
+需要 mdBook 0.5+（`book.toml` 用了 `smart-punctuation`，0.4.x 会拒绝读取）。已用 mdbook 0.5.4 构建通过：51 个页面（36 章 + 8 个部分首页 + 7 个附录 + 首页与打印页）。
+
 ```bash
-nix develop --command mdbook serve --open      # 有 nix 时
-mdbook serve --open                            # 已有 mdbook 时
+mdbook serve --open                        # 已有 mdbook 时
+nix develop --command mdbook serve --open  # flake 固定了 nixpkgs，devShell 带 mdbook
 ```
 
 ## 检查
