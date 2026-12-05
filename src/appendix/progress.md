@@ -19,52 +19,52 @@
 |---|---|---|
 | 章节总数 | 36 | 结构与要点清单已定 |
 | 已复核 | 0 | 冷读挑过错，可交付 |
-| 已写 | 0 | 事实标了来源类型，Lab 的代码跑过 |
+| 已写 | 1 | 事实标了来源类型，Lab 的代码跑过 |
 | 草稿 | 0 | 正文成形，事实未核、代码未跑 |
-| 大纲 | 36 | 只有要点清单，没有成章正文 |
-| 计划字数 | 171100 | 各章元信息里的计划值之和 |
-| 实测字数（CJK） | 2744 | 只数各章正文汉字，不含代码块、表格、元信息 |
-| 完成比例 | 1.6% | 实测 ÷ 计划，按汉字计 |
+| 大纲 | 35 | 只有要点清单，没有成章正文 |
+| 计划字数 | 129600 | 各章元信息里的计划值之和 |
+| 实测字数（CJK） | 5813 | 只数各章正文汉字，不含代码块、表格、元信息 |
+| 完成比例 | 4.5% | 实测 ÷ 计划，按汉字计 |
 | Lab 总数 | 16 | 全书的 Lab 定义数 |
 
 | 章 | 部分 | 标题 | 状态 | 计划 | 实测 CJK | Lab |
 |---|---|---|---|---|---|---|
-| 1 | 第 0 部分 | [你要造的不是一个模型](../01-what-you-are-building/index.md) | 大纲 | 4200 | 91 | — |
-| 2 | 第 0 部分 | [跑通环境，看懂第一张 X 光片](../02-environment-and-first-image/index.md) | 大纲 | 4800 | 83 | 有 |
-| 3 | 第 1 部分 | [轮胎是怎么造出来的](../03-how-a-tire-is-made/index.md) | 大纲 | 4500 | 84 | — |
-| 4 | 第 1 部分 | [缺陷从哪道工序来](../04-where-defects-come-from/index.md) | 大纲 | 4600 | 83 | — |
-| 5 | 第 1 部分 | [X 光检测机与图像是怎么生成的](../05-the-xray-machine/index.md) | 大纲 | 4800 | 81 | — |
-| 6 | 第 1 部分 | [灰度到底代表什么](../06-what-gray-means/index.md) | 大纲 | 5000 | 81 | 有 |
-| 7 | 第 1 部分 | [缺陷分类学：A、B、C 三类](../07-defect-taxonomy/index.md) | 大纲 | 5200 | 84 | — |
-| 8 | 第 1 部分 | [质检员、判定标准与漏检的现实](../08-inspectors-and-standards/index.md) | 大纲 | 4800 | 95 | 有 |
-| 9 | 第 2 部分 | [数字图像、位深与灰度变换](../09-digital-image-and-levels/index.md) | 大纲 | 4400 | 80 | 有 |
-| 10 | 第 2 部分 | [滤波、增强与噪声](../10-filtering-and-flat-field/index.md) | 大纲 | 4300 | 72 | — |
-| 11 | 第 2 部分 | [频域与方向：帘线是周期信号](../11-frequency-and-orientation/index.md) | 大纲 | 5000 | 78 | 有 |
-| 12 | 第 2 部分 | [形态学、骨架化与亚像素测量](../12-morphology-and-measurement/index.md) | 大纲 | 4700 | 80 | 有 |
-| 13 | 第 2 部分 | [配准与模板：一切比对的前提](../13-registration-and-templates/index.md) | 大纲 | 4900 | 90 | 有 |
-| 14 | 第 3 部分 | [采集与元数据：现在省的事以后要还](../14-collection-and-metadata/index.md) | 大纲 | 4400 | 64 | — |
-| 15 | 第 3 部分 | [标注规范与标注质量](../15-annotation-spec-and-quality/index.md) | 大纲 | 5000 | 71 | 有 |
-| 16 | 第 3 部分 | [切片、回映射与样本配比](../16-tiling-and-remapping/index.md) | 大纲 | 4800 | 75 | 有 |
-| 17 | 第 3 部分 | [数据版本、隐私与许可](../17-versioning-privacy-license/index.md) | 大纲 | 4300 | 77 | — |
-| 18 | 第 4 部分 | [神经网络的最小必要知识](../18-neural-net-minimum/index.md) | 大纲 | 4600 | 73 | — |
-| 19 | 第 4 部分 | [目标检测与小目标](../19-object-detection/index.md) | 大纲 | 5000 | 80 | 有 |
-| 20 | 第 4 部分 | [分割与像素级输出](../20-segmentation-and-measurement/index.md) | 大纲 | 4700 | 75 | 有 |
-| 21 | 第 4 部分 | [异常检测与周期纹理的陷阱](../21-anomaly-detection/index.md) | 大纲 | 5100 | 78 | 有 |
-| 22 | 第 4 部分 | [少样本、合成缺陷与迁移](../22-few-shot-synthesis-transfer/index.md) | 大纲 | 4800 | 78 | — |
-| 23 | 第 5 部分 | [数据集划分：随机划分是个陷阱](../23-splitting/index.md) | 大纲 | 4400 | 74 | — |
-| 24 | 第 5 部分 | [指标：从像素一路算到轮胎](../24-metrics/index.md) | 大纲 | 5000 | 61 | 有 |
-| 25 | 第 5 部分 | [实验设计、消融与置信区间](../25-experiment-design/index.md) | 大纲 | 4400 | 78 | — |
-| 26 | 第 6 部分 | [九段架构与配置驱动](../26-architecture/index.md) | 大纲 | 4900 | 69 | — |
-| 27 | 第 6 部分 | [A 类检查项实战：异物、杂质、气泡、断线](../27-class-a-inspection/index.md) | 大纲 | 5000 | 72 | — |
-| 28 | 第 6 部分 | [B 类实战一：帘线角度、间距与弯曲](../28-class-b-cord-geometry/index.md) | 大纲 | 4900 | 78 | 有 |
-| 29 | 第 6 部分 | [B 类实战二：接头、搭接与带束层偏移](../29-class-b-splice-and-belt/index.md) | 大纲 | 5100 | 73 | — |
-| 30 | 第 6 部分 | [C 类实战：层分离与结构判定](../30-class-c-layer-structure/index.md) | 大纲 | 4800 | 74 | — |
-| 31 | 第 6 部分 | [融合、分级、阈值标定与复核界面](../31-fusion-and-review-ui/index.md) | 大纲 | 5200 | 73 | 有 |
-| 32 | 第 7 部分 | [部署与节拍：把延迟算清楚](../32-deployment-and-latency/index.md) | 大纲 | 4600 | 64 | — |
-| 33 | 第 7 部分 | [集成、故障安全与旁路](../33-integration-fail-safe/index.md) | 大纲 | 4500 | 66 | — |
-| 34 | 第 7 部分 | [上线策略：阴影、分级、放量](../34-rollout-strategy/index.md) | 大纲 | 4800 | 67 | 有 |
-| 35 | 第 7 部分 | [漂移、巡检与长期维护](../35-drift-and-maintenance/index.md) | 大纲 | 4600 | 69 | — |
-| 36 | 第 7 部分 | [项目、合同与竞争定位](../36-project-contract-competition/index.md) | 大纲 | 5000 | 73 | — |
+| 1 | 第 0 部分 | [你要造的不是一个模型](../01-what-you-are-building/index.md) | 已写 | 3600 | 3160 | — |
+| 2 | 第 0 部分 | [跑通环境，看懂第一张 X 光片](../02-environment-and-first-image/index.md) | 大纲 | 3600 | 83 | 有 |
+| 3 | 第 1 部分 | [轮胎是怎么造出来的](../03-how-a-tire-is-made/index.md) | 大纲 | 3600 | 84 | — |
+| 4 | 第 1 部分 | [缺陷从哪道工序来](../04-where-defects-come-from/index.md) | 大纲 | 3600 | 83 | — |
+| 5 | 第 1 部分 | [X 光检测机与图像是怎么生成的](../05-the-xray-machine/index.md) | 大纲 | 3600 | 81 | — |
+| 6 | 第 1 部分 | [灰度到底代表什么](../06-what-gray-means/index.md) | 大纲 | 3600 | 81 | 有 |
+| 7 | 第 1 部分 | [缺陷分类学：A、B、C 三类](../07-defect-taxonomy/index.md) | 大纲 | 3600 | 84 | — |
+| 8 | 第 1 部分 | [质检员、判定标准与漏检的现实](../08-inspectors-and-standards/index.md) | 大纲 | 3600 | 95 | 有 |
+| 9 | 第 2 部分 | [数字图像、位深与灰度变换](../09-digital-image-and-levels/index.md) | 大纲 | 3600 | 80 | 有 |
+| 10 | 第 2 部分 | [滤波、增强与噪声](../10-filtering-and-flat-field/index.md) | 大纲 | 3600 | 72 | — |
+| 11 | 第 2 部分 | [频域与方向：帘线是周期信号](../11-frequency-and-orientation/index.md) | 大纲 | 3600 | 78 | 有 |
+| 12 | 第 2 部分 | [形态学、骨架化与亚像素测量](../12-morphology-and-measurement/index.md) | 大纲 | 3600 | 80 | 有 |
+| 13 | 第 2 部分 | [配准与模板：一切比对的前提](../13-registration-and-templates/index.md) | 大纲 | 3600 | 90 | 有 |
+| 14 | 第 3 部分 | [采集与元数据：现在省的事以后要还](../14-collection-and-metadata/index.md) | 大纲 | 3600 | 64 | — |
+| 15 | 第 3 部分 | [标注规范与标注质量](../15-annotation-spec-and-quality/index.md) | 大纲 | 3600 | 71 | 有 |
+| 16 | 第 3 部分 | [切片、回映射与样本配比](../16-tiling-and-remapping/index.md) | 大纲 | 3600 | 75 | 有 |
+| 17 | 第 3 部分 | [数据版本、隐私与许可](../17-versioning-privacy-license/index.md) | 大纲 | 3600 | 77 | — |
+| 18 | 第 4 部分 | [神经网络的最小必要知识](../18-neural-net-minimum/index.md) | 大纲 | 3600 | 73 | — |
+| 19 | 第 4 部分 | [目标检测与小目标](../19-object-detection/index.md) | 大纲 | 3600 | 80 | 有 |
+| 20 | 第 4 部分 | [分割与像素级输出](../20-segmentation-and-measurement/index.md) | 大纲 | 3600 | 75 | 有 |
+| 21 | 第 4 部分 | [异常检测与周期纹理的陷阱](../21-anomaly-detection/index.md) | 大纲 | 3600 | 78 | 有 |
+| 22 | 第 4 部分 | [少样本、合成缺陷与迁移](../22-few-shot-synthesis-transfer/index.md) | 大纲 | 3600 | 78 | — |
+| 23 | 第 5 部分 | [数据集划分：随机划分是个陷阱](../23-splitting/index.md) | 大纲 | 3600 | 74 | — |
+| 24 | 第 5 部分 | [指标：从像素一路算到轮胎](../24-metrics/index.md) | 大纲 | 3600 | 61 | 有 |
+| 25 | 第 5 部分 | [实验设计、消融与置信区间](../25-experiment-design/index.md) | 大纲 | 3600 | 78 | — |
+| 26 | 第 6 部分 | [九段架构与配置驱动](../26-architecture/index.md) | 大纲 | 3600 | 69 | — |
+| 27 | 第 6 部分 | [A 类检查项实战：异物、杂质、气泡、断线](../27-class-a-inspection/index.md) | 大纲 | 3600 | 72 | — |
+| 28 | 第 6 部分 | [B 类实战一：帘线角度、间距与弯曲](../28-class-b-cord-geometry/index.md) | 大纲 | 3600 | 78 | 有 |
+| 29 | 第 6 部分 | [B 类实战二：接头、搭接与带束层偏移](../29-class-b-splice-and-belt/index.md) | 大纲 | 3600 | 73 | — |
+| 30 | 第 6 部分 | [C 类实战：层分离与结构判定](../30-class-c-layer-structure/index.md) | 大纲 | 3600 | 74 | — |
+| 31 | 第 6 部分 | [融合、分级、阈值标定与复核界面](../31-fusion-and-review-ui/index.md) | 大纲 | 3600 | 73 | 有 |
+| 32 | 第 7 部分 | [部署与节拍：把延迟算清楚](../32-deployment-and-latency/index.md) | 大纲 | 3600 | 64 | — |
+| 33 | 第 7 部分 | [集成、故障安全与旁路](../33-integration-fail-safe/index.md) | 大纲 | 3600 | 66 | — |
+| 34 | 第 7 部分 | [上线策略：阴影、分级、放量](../34-rollout-strategy/index.md) | 大纲 | 3600 | 67 | 有 |
+| 35 | 第 7 部分 | [漂移、巡检与长期维护](../35-drift-and-maintenance/index.md) | 大纲 | 3600 | 69 | — |
+| 36 | 第 7 部分 | [项目、合同与竞争定位](../36-project-contract-competition/index.md) | 大纲 | 3600 | 73 | — |
 
 <!-- progress:end -->
 
