@@ -86,9 +86,10 @@ if __name__ == "__main__":
             print(f"  {method:<4} {vals.mean():.3f} ± {vals.std():.4f} mm，"
                   f"最大偏差 {np.abs(vals - TRUE_MM).max():.3f}")
 
-        print("\n高噪声（σn=12）：")
+        print("\n高噪声（σn=12，10 个种子）：")
         for method in ("cen", "p50", "int"):
-            print(f"  {method:<4} {width_mm(synth(noise=12.0), 2.0, method):.3f}")
+            vals = np.array([width_mm(synth(noise=12.0, seed=s), 2.0, method) for s in range(10)])
+            print(f"  {method:<4} {vals.mean():.3f} ± {vals.std():.4f} mm")
 
         v = width_mm(img, 2.0, "cen")
         ok = abs(v - TRUE_MM) <= 0.03

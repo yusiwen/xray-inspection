@@ -1,6 +1,6 @@
 # 第 26 章 · 九段架构与配置驱动
 
-> - **状态**: 已写 — 正文完成，事实已标来源类型，本章无 Lab
+> - **状态**: 已复核 — 冷读挑过 14 处，其中 14 处改动正文
 > - **读者起点**: 想直接写一个 train.py
 > - **读完能做什么**: 能画出九段管线的输入输出契约，并把规格、检查项、阈值全部外置成配置
 > - **计划篇幅**: 约 3600 字（计划值，非实测）
@@ -29,33 +29,35 @@
 
 这九个名字是后面所有讨论的坐标系。前四段把一张原始图变成一批「可以问问题」的小块：采集（acquisition）从探测器拿帧并配上元数据，预处理（preprocessing）做平场校正、去噪、灰度归一，ROI 划分按规格模板切出胎冠、胎侧、胎圈各区，切片（tiling）把长条图切成模型能吃的块。中间一段是三路性质完全不同的算法：A 类纹理异常、B 类几何测量、C 类层序规则，它们共用输入，不共用输出格式。后四段把一个数变成一个动作：融合把各检查项的证据合成结论，轮胎级判定决定合格、不合格还是待复核，复核让人改判并留下理由，集成把结论变成 PLC 信号和 MES 记录。
 
-值得单独记一笔的是：九段里只有四段的输出是确定性的——预处理、切片、融合、判定，同样的输入永远给同样的输出。另外五段各有外部依赖：ROI 划分靠规格配置，采集靠探测器，三路算法靠权重与显存，复核靠人，集成靠 PLC 与网络。
+九段里只有四段的输出是确定性的——预处理、切片、融合、判定，同样的输入永远给同样的输出。另外五段各有外部依赖：ROI 划分靠规格配置，采集靠探测器，三路算法靠权重与显存，复核靠人，集成靠 PLC 与网络。
 
 这个区分不是分类癖，它决定重试策略。**确定性段出错是 bug，重试没有意义，只会把 bug 藏起来**；外部依赖段出错是常态，必须有重试、超时和降级。后面第 33 章会把这条落成一张故障表，但你现在就该把它写进代码结构：确定性函数不接 retry 装饰器，外部调用一律带超时。
 
-节拍上你只有 20–30 秒{R8}，而其中真正属于算法的只有几秒。一张整幅展开图（第 5 章）走完前三段约 2 秒，切出两三百个 tile，三路算法在当时的主流单卡上 3–8 秒，融合与判定不到 10 毫秒，剩下的时间是传图、写盘和等人。这个量级你要在自己的图上重测（判断：这是我从整幅图加单卡推理的配置估的，图更大或 tile 更密就要重算），但比例关系很少变：**时间几乎全花在切片与推理，判定本身便宜到可以反复重算**——这一点是第 31 章敢做「改判后立即重算全部检查项」的前提。
+节拍上你只有 20–30 秒{R8}，而其中真正属于算法的只有几秒。一张整幅展开图（第 5 章）走完前三段约 2 秒，切出两三百个 tile，三路算法在当时的主流单卡上 3–8 秒，融合与判定不到 10 毫秒（判断：这四个数是我按一张整幅图加单卡推理的配置估的，图更大或 tile 更密就要重算），剩下的时间是传图、写盘和等人。比例关系很少变：**时间几乎全花在切片与推理，判定本身便宜到可以反复重算**——这一点是第 31 章敢做「改判后立即重算全部检查项」的前提。
 
 ### 要点 2 · 每段的契约：输入类型、输出类型、失败模式、谁负责重试
 
 契约不是文档，是函数签名加一条约定：**失败必须显式，不许用空结果表示失败**。
 
-| 段 | 输入 | 输出 | 典型失败 | 谁重试 |
+这张表就是接口文档：字段名即代码里的键名，`{}` 里是必带字段，改字段要改这张表。
+
+| 段 | 输入（字段：类型） | 输出（字段：类型） | 典型失败 | 谁重试 |
 |---|---|---|---|---|
-| 采集 | 探测器触发信号 + 原始帧 | 原始图 + 元数据（规格 id、工位、时间、曝光） | 触发丢失、双帧、图未落盘 | 采集服务自己重试一次，仍失败报「本胎无图」 |
-| 预处理 | 原始图 + 设备层配置 | float32 图 + 质量标记（饱和、对比度、平场版本） | 平场模板过期、局部过曝 | 不重试，标质量标记交给判定 |
-| ROI 划分 | 预处理图 + 规格模板 | 各区域的矩形与掩膜 | 规格未知、配准失败 | 规格服务补齐配置后重跑本段 |
-| 切片 | ROI 图 + 切片参数 | tile 列表 + 坐标索引 | 坐标算错（静默错误） | 不重试，靠单元测试 |
-| 三路算法 | tile 或 ROI | 候选证据（框、数值、规则命中） | 权重加载失败、显存不足、超时 | 队列重试一次，仍失败降级为部分检查 |
-| 证据融合 | 各检查项的证据 | 检查项结论（数值、阈值、命中规则） | 缺一路证据、规则冲突 | 不重试，可重放 |
-| 轮胎级判定 | 检查项结论 + 等级表 | 合格、不合格、待复核 + 依据 | 配置版本不一致 | 用同一配置快照重算 |
-| 复核 | 待复核记录 | 人给的最终结论 + 理由 | 复核超时、复核员不在 | 按策略放行或拦停，并留记录 |
-| 集成 | 最终结论 | PLC 信号 + MES 记录 | 网络断、PLC 忙 | 幂等重发，本地队列不丢 |
+| 采集 | 触发 `{tire_id: str, ts: ISO8601, station: str, spec_id: str}`；原始帧 `uint16[H, W]` | 图像 `{tire_id, path: str, ts, exposure_ms: int, flatfield_version: str}` | 触发丢失、双帧、图未落盘 | 采集服务自己重试一次，仍失败写「本胎无图」 |
+| 预处理 | 原始图；设备层 `{pixel_scale_x, pixel_scale_y, gain, flatfield_version}` | `float32[H, W]`；质量标记 `{saturated: float, contrast: float, ff_version: str}` | 平场模板过期、局部过曝 | 不重试，标质量标记交给判定 |
+| ROI 划分 | 预处理图；规格层 `{roi, template_version}` | 区域表 `[{name: str, rect: [x0, y0, x1, y1], mask_ref: str}]` | 规格未知、配准失败 | 规格服务补齐配置后重跑本段 |
+| 切片 | ROI 图；切片参数 `{tile_px: int, stride_px: int, overlap: float}` | `tiles[{path: str, x, y, w, h, region: str, touches_edge: bool}]` + 坐标索引 | 坐标算错（静默错误） | 不重试，靠单元测试钉住坐标 |
+| 三路算法 | tile 索引；检查项层 `{algo: {module, version, params}}` | 证据 `[{item_id: str, field: str, value: float, unit: str, loc: {box: [x, y, w, h]}, conf: float}]` | 权重加载失败、显存不足、超时 | 队列重试一次（显存不足降到半批），仍失败降级为部分检查 |
+| 证据融合 | 各检查项的证据 | 检查项结论 `{item_id, field, value, nominal, tol, over: bool, grade: str, rule_hit: [str]}` | 缺一路证据、规则冲突 | 不重试，可重放 |
+| 轮胎级判定 | 检查项结论；等级表；配置哈希 | `{verdict: OK/NG/REVIEW, basis: [item_id], config_hash: str}` | 配置版本不一致 | 不出结论，按记录里的快照重算 |
+| 复核 | 待复核记录 | `{final: OK/NG, reason: str, operator: str, ts: ISO8601}` | 复核超时、复核员不在 | 按策略放行或拦停，并留记录 |
+| 集成 | 最终结论 | `{plc_signal: str, mes_record_id: str}` | 网络断、PLC 忙 | 幂等重发，本地队列不丢 |
 
 三条原则，每一条都对应一种我见过的真实事故；再加一条测试把它们钉住。
 
 **一、跨段只传可序列化的东西。** 同进程内传 ndarray 可以，但一旦这段要挪到另一台机器，你就是重写。所以边界一律 JSON 或文件路径加索引：tile 存盘，传的是路径和坐标；证据传的是数值加位置，不是掩膜。
 
-**二、空结果与失败必须不同类型。** 这是最容易违反的一条。一个返回 `[]` 的算法模块，上层无法区分「没检出缺陷」和「模型没加载」。产线上这个区别就是放行与拦停的区别。做法很土但有效：返回值一律是 `{ok, items, error}` 三元结构，`ok=False` 时判定段必须把该检查项标成「未检查」，而不是「通过」。
+**二、空结果与失败必须不同类型。** 这是最容易违反的一条。一个返回 `[]` 的算法模块，上层无法区分「没检出缺陷」和「模型没加载」。产线上这个区别就是放行与拦停的区别。做法很土但有效：返回值一律是 `{ok, items, error}` 三元结构，`ok=False` 时判定段必须把该检查项标成「未检查」，而不是「通过」。**「未检查」的检查项一律进待复核队列，由人决定放行还是拦停**——这一句是第 33 章 fail-safe 的根，写在检查项层，不是写在判定代码的 if 里。
 
 **这条约定要用一条端到端测试钉住。** 做法是造一张合成图，让九段完整跑一遍，然后逐段注入失败：把权重文件改名（三路算法失败）、把规格 id 写成一个不存在的值（ROI 划分失败）、把 PLC 的地址指向一个拒绝连接的口。每一次都断言两件事——记录里该检查项的状态是「未检查」，最终结论不是「合格」。这条测试比任何架构文档都管用，因为它在每次提交时都会提醒你：失败路径还通不通。
 
@@ -91,13 +93,57 @@ rules:
 
 三层的划分标准不是「谁的数据」，是**变更频率与维护人**。设备层随探测器换、随重新标定变；规格层随新规格上线变；检查项层随算法与质量标准变。三者的维护人是三个不同岗位，所以必须是三个文件、三个 owner。
 
-| 层 | 谁维护 | 变更频率 | 必须有的字段 |
+| 层 | 文件 | 谁维护 | 变更频率 |
 |---|---|---|---|
-| 设备层 | 设备工程师 | 换探测器、重新标定时 | device_id、station、pixel_scale_x、pixel_scale_y、gain、exposure_ms、flatfield_version、marker_mask |
-| 规格层 | 工艺员 | 新规格上线、工艺调整 | spec_id、各区域的矩形与掩膜、template_version、名义值与公差引用、检查项启用列表 |
-| 检查项层 | 算法与质量 | 换算法、调阈值 | item_id、name（业务语言）、class（A、B、C）、algo（模块名、版本、参数）、rules（字段、名义值、公差、单位、等级）、白名单版本 |
+| 设备层 | configs/devices/X1.yaml | 设备工程师 | 换探测器、重新标定时 |
+| 规格层 | configs/specs/205-55R16.yaml | 工艺员 | 新规格上线、工艺调整 |
+| 检查项层 | configs/items/cord_geometry.yaml | 算法与质量 | 换算法、调阈值 |
 
-三个字段值得单独说，因为它们最容易被合并成一个。
+每层字段如下，「约束」列就是加载时要校验的东西。
+
+**设备层**
+
+| 字段 | 类型 | 约束 | 谁改 |
+|---|---|---|---|
+| device_id | str | 与文件名一致 | 设备工程师 |
+| station | str | 工位号，采集服务按它绑设备 | 设备工程师 |
+| pixel_scale_x | float，mm/px | 0.02–0.5，超出即退出（判断：按整幅展开图的常见当量定的护栏） | 设备工程师 |
+| pixel_scale_y | float，mm/px | 0.02–0.5，与 x 分开存，不许合成一个标量 | 设备工程师 |
+| gain | float | 大于零 | 设备工程师 |
+| exposure_ms | int | 与节拍同量级 | 设备工程师 |
+| flatfield_version | str | 指向平场模板的文件哈希 | 设备工程师 |
+| marker_mask | 多边形列表 | 顶点在图内，每个多边形至少三点 | 设备工程师 |
+| angle_bias_deg | float | 角度标定得到的常数偏移（第 28 章末尾） | 设备工程师 |
+
+**规格层**
+
+| 字段 | 类型 | 约束 | 谁改 |
+|---|---|---|---|
+| spec_id | str | 与文件名一致，如 205-55R16 | 工艺员 |
+| roi | [x0, y0, x1, y1] | 落在图内，面积大于零 | 工艺员 |
+| regions | [{name, rect}] | 胎冠、胎侧、胎圈各一块，互不重叠 | 工艺员 |
+| template_version | str | 指向配准模板（第 13 章） | 工艺员 |
+| items | [item_id] | 本规格启用的检查项，禁用即从这里删 | 工艺员 |
+| tolerances | {field: {nominal, tol_plus, tol_minus}} | 按规格覆盖检查项层的公差 | 工艺员 |
+| splice_zones | 矩形列表 | 接头位置与 ±20 mm 静默区（第 28 章要点 6） | 工艺员 |
+| layer_zones | 矩形列表 | 叠层区，方向直方图双峰的排除区（第 28 章要点 6） | 工艺员 |
+| edge_px | int | 距 ROI 边界多少像素内不参与几何统计（第 28 章要点 6） | 工艺员 |
+| valid_until | date | 到期在复核界面告警，不自动删除 | 工艺员 |
+
+**检查项层**
+
+| 字段 | 类型 | 约束 | 谁改 |
+|---|---|---|---|
+| item_id | str | 与文件名一致 | 算法 |
+| name | str | 业务语言，复核界面原样显示 | 质量 |
+| class | A、B、C | 决定验收指标（第 24 章） | 质量 |
+| algo | {module, version, params} | version 必须与权重文件一致 | 算法 |
+| rules | [{field, nominal, tol, unit, grade}] | grade 取 block、review、watch | 质量 |
+| budget_per_thousand | int | 每千条误报配额（第 27 章要点 5） | 质量 |
+| calibrated_on | date | 阈值扫描的日期与样本批次 | 算法 |
+| evidence_only | bool | 佐证算法置 true，不产生独立报警（第 27 章要点 7） | 算法 |
+
+三个字段值得单独说，因为它们最容易被塞进错误的层。
 
 **像素当量必须分两个方向。** 展开扫描的周向与径向当量很少相等。若周向 0.10 mm/px、径向 0.12 mm/px，图上看起来 22° 的帘线在物理上是 25.9°，偏差 3.9°（算术，tan22° × 1.2 再取反正切）。而帘线角度公差常见是 ±1°–2°，一个 3.9° 的系统误差会把一半合格品判成超差。所以 `pixel_scale` 不是标量，这个错误的代价在第 28 章会具体出现。
 
@@ -107,7 +153,7 @@ rules:
 
 **配置要在加载时校验，不是在使用时。** 每个字段有类型、单位、合理区间：`pixel_scale_x` 必须在 0.02–0.5 mm/px 之间，`gain` 必须为正，ROI 必须落在图内且面积大于零。少了这层校验，一个手误就变成产线上的静默错误——把 `0.10` 打成 `0.010`，所有长度量都小十倍，所有尺寸类判定全部通过，系统看起来一切正常，直到客户拿卡尺量出问题。校验失败要在启动时直接退出并打印哪个文件哪一行，而不是降级运行。
 
-合并顺序固定为 device → spec → item，后一层只写差异。判定记录里存三层的哈希（第 5 条），这样「昨天和今天判定不同」能立刻定位到是哪层配置变了。
+合并顺序固定为 device → spec → item，后一层只写差异。判定记录里每层各存一个哈希，再加一个联合哈希（第 5 条），这样「昨天和今天判定不同」能立刻定位到是哪层配置变了。
 
 这三层读成一个字典，是一个二十来行的函数，值得先写出来再写别的。它加载、校验、合并、算哈希，任何一层缺字段就在启动时退出：
 
@@ -115,31 +161,75 @@ rules:
 import json
 import hashlib
 import pathlib
+import tempfile
 
 REQUIRED = {"device": ["device_id", "pixel_scale_x", "pixel_scale_y"],
             "spec": ["spec_id", "roi"],
             "item": ["item_id", "rules"]}
 
 
+def config_hash(*layers):
+    """三层按 device -> spec -> item 进哈希；第 28 章的 Lab 用的是同一个函数。"""
+    return hashlib.sha256(json.dumps(layers, sort_keys=True, ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()[:12]
+
+
 def load_config(device_path, spec_path, item_path):
-    """三层合并：device -> spec -> item，后一层只覆盖差异。"""
-    cfgs = {}
-    for layer, path in (("device", device_path), ("spec", spec_path), ("item", item_path)):
+    """三层合并：后一层只覆盖它写了差异的键。"""
+    layers = []
+    for name, path in (("device", device_path), ("spec", spec_path), ("item", item_path)):
         cfg = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        missing = [k for k in REQUIRED[layer] if k not in cfg]
-        if missing:                                 # 缺字段在启动时炸，不在产线上炸
+        missing = [k for k in REQUIRED[name] if k not in cfg]
+        if missing:                                  # 缺字段在启动时炸，不在产线上炸
             raise SystemExit("%s: 缺字段 %s" % (path, missing))
-        cfgs[layer] = cfg
-    sx = cfgs["device"]["pixel_scale_x"]            # 手误最贵的一个字段
-    if not 0.02 <= sx <= 0.5:
-        raise SystemExit("%s: pixel_scale_x 越界 %r" % (device_path, sx))
-    merged = {**cfgs["device"], **cfgs["spec"], **cfgs["item"]}
-    merged["config_hash"] = hashlib.sha256(
-        json.dumps(cfgs, sort_keys=True).encode()).hexdigest()[:12]
+        layers.append(cfg)
+    sx, sy = layers[0]["pixel_scale_x"], layers[0]["pixel_scale_y"]   # 手误最贵的两个字段
+    if not 0.02 <= sx <= 0.5 or not 0.02 <= sy <= 0.5:
+        raise SystemExit("%s: 像素当量越界 x=%r y=%r" % (device_path, sx, sy))
+    merged = {}
+    for cfg in layers:                               # device -> spec -> item，后写覆盖先写
+        merged.update(cfg)
+    merged["config_hash"] = config_hash(*layers)
+    merged["layer_hashes"] = {n: config_hash(c) for n, c in
+                              zip(("device", "spec", "item"), layers)}
     return merged
+
+
+if __name__ == "__main__":
+    # YAML 与 JSON 同构，这里用 JSON 读只为省一个 PyYAML 依赖；生产里换成 yaml.safe_load 只改一行
+    DEVICE = {"device_id": "X1", "pixel_scale_x": 0.10, "pixel_scale_y": 0.10, "marker_mask": []}
+    SPEC = {"spec_id": "205-55R16", "roi": [0, 0, 320, 320], "template_version": "t-3"}
+    ITEM = {"item_id": "cord_geometry", "name": "帘线角度与间距", "class": "B",
+            "algo": {"module": "cord_geometry",
+                     "params": {"win_px": 31, "min_coherence": 0.35, "bend_tol_deg": 3.0,
+                                "min_area_px": 400, "merge_gap_px": 24}},
+            "rules": [{"field": "angle_deg", "nominal": 22.0, "tol": 1.5, "unit": "deg", "grade": "block"},
+                      {"field": "pitch_mm", "nominal": 1.40, "tol": 0.15, "unit": "mm", "grade": "block"},
+                      {"field": "bend_max_deg", "nominal": 0.0, "tol": 3.0, "unit": "deg", "grade": "review"}]}
+    d = pathlib.Path(tempfile.mkdtemp())
+    paths = []
+    for name, cfg in (("device", DEVICE), ("spec", SPEC), ("item", ITEM)):
+        p = d / (name + ".json")
+        p.write_text(json.dumps(cfg), encoding="utf-8")
+        paths.append(p)
+    merged = load_config(*paths)
+    print("config_hash=%s  pixel_scale_x=%s  spec=%s  item=%s"
+          % (merged["config_hash"], merged["pixel_scale_x"], merged["spec_id"], merged["item_id"]))
+    paths[0].write_text(json.dumps(dict(DEVICE, pixel_scale_x=0.010)), encoding="utf-8")
+    try:
+        load_config(*paths)                          # 手误漏一个小数点，启动就退出
+    except SystemExit as e:
+        print("拒绝启动:", e)
 ```
 
-按上面三个文件跑一次，得到合并后的字典与一个 12 位哈希（实测，`config_hash` 为 `079f9387beaf`）。把 `pixel_scale_x` 改成 `0.010` 再跑，它直接报越界退出——**你宁可启动失败，也不要带着一个差十倍的当量跑三个月**。
+跑一次，两行输出（实测，python3 3.12）：
+
+```text
+config_hash=5d369ae39747  pixel_scale_x=0.1  spec=205-55R16  item=cord_geometry
+拒绝启动: <临时目录>/device.json: 像素当量越界 x=0.01 y=0.1
+```
+
+那个哈希不是随手填的：三个字典就是第 28 章 Lab 里的 `DEVICE`、`SPEC`、`ITEM`，所以第 28 章那条判定记录里的 `config_hash` 也是 `5d369ae39747`——你可以拿两章的值对一下，对不上，说明其中一处的配置被改过。**你宁可启动失败，也不要带着一个差十倍的当量跑三个月。**
 
 ### 要点 5 · 一次判定的完整记录：输入、中间产物、命中的规则、最终结论，可回放
 
@@ -151,7 +241,7 @@ def load_config(device_path, spec_path, item_path):
 |---|---|---|
 | tire_id 与时间 | 全局唯一 | 追溯的入口 |
 | 原图指纹 | 路径 + sha256 | 图被覆盖或挪走时还能证明用的是哪张 |
-| 配置哈希 | 设备、规格、检查项三层的哈希 | 判定差异能归因到配置变更 |
+| 配置哈希 | 三层各自的 12 位哈希 + 一个联合哈希 | 判定差异能归因到配置变更 |
 | 各段产物 | tile 索引、每路证据的落盘路径 | 复核界面要放大看，就要原图和中间产物 |
 | 检查项结论 | 字段、数值、阈值、单位、是否超差、等级 | 「依据」就是这一行，不是一句自然语言 |
 | 命中规则 | 哪条后处理规则删了什么、白名单命中了哪条 | 误报分析全靠它 |

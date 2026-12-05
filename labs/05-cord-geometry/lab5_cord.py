@@ -69,7 +69,7 @@ def cord_energy(img, angle_deg, pitch_px, win=31):
     e = cv2.blur(resp, (win, win))
     core = e[win:-win, win:-win]
     iy, ix = np.unravel_index(np.argmin(core), core.shape)
-    return float(core.min() / np.median(core)), (ix + win, iy + win)
+    return float(core.min() / np.median(core)), (int(ix) + win, int(iy) + win)
 
 
 def selftest():

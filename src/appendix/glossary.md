@@ -18,7 +18,7 @@
 | 沙漏 | hourglass | 带束层局部收缩，形如沙漏 | 第 4 章 |
 | 等角带束 | equiangular belts | 两层带束方向角同号，属层序错误 | 第 4 章 |
 | 自由钢丝 | free wire | 帘线断头游离在帘布外 | 第 4 章 |
-| 气泡 | blister | 层间气体聚集形成的局部暗斑 | 第 4 章 |
+| 气泡 | blister | 层间气体聚集，少一层材料，在图上偏亮（见第 6 章灰度约定） | 第 6 章 |
 | 异物 | foreign object | 混入胎体的金属或非金属杂质 | 第 4 章 |
 | 自动缺陷识别 | ADR, automatic defect recognition | 行业里对 X 光自动判定的通称 | 第 1 章 |
 | 展开图 | unfolded scan | 绕胎旋转扫描后展开成周向 × 径向的长条图 | 第 5 章 |
