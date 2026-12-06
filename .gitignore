@@ -4,3 +4,7 @@ __pycache__/
 data/
 labs/**/artifacts/
 .DS_Store
+labs/*/report.md
+labs/*/report.missed.csv
+labs/*/out/
+labs/*/verdict_*.png

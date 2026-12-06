@@ -139,16 +139,16 @@
 
 第一条容易被高估，所以把话说明白：18/20 是 0.90，但 n=20 的 95% 置信区间是 0.70–0.97（算术，Wilson 区间），真实水平可能只有七成。这二十张过的是“链路通、字段对、产物齐”，不是“准确率达标”；后者得按第 24 章的 harness 在几百条上算，再按第 25 章给区间。把 20 张的验收写成“准确率 90%”，是这套系统里最容易被合同抓住的一句话。
 
-下面这个程序就是最小系统，把它存成 `labs/15-min-system/min_system.py`（仓库里还没有这个目录，自己建）。它做四件事：按配置测三个检查项、按规则优先融合、写 JSON 与报告、在图上画框。三个测量函数与第 29 章的定义一一对应，融合与分级对应本章要点 1、2。
+下面这个程序就是最小系统，仓库里的 `labs/15-min-system/lab15_min_system.py` 就是它（本章代码块与那个文件逐字一致）。它做四件事：按配置测三个检查项、按规则优先融合、写 JSON 与报告、在图上画框。三个测量函数与第 29 章的定义一一对应，融合与分级对应本章要点 1、2。
 
 ```python
 """最小判定系统：一张展开图进，JSON 判定 + 标注图 + 报告出。
 
 用法：
-    python3 min_system.py --selftest            # 合成 5 张图，跑通整条链路并自检
-    python3 min_system.py path/to/img.png       # 跑一张真图
-    python3 min_system.py --batch dir/          # 跑一个目录，打印结论分布
-    python3 min_system.py path/to/img.png --observe   # 降级：只记录，不拦
+    python3 lab15_min_system.py --selftest             # 合成 5 张图，跑通整条链路并自检
+    python3 lab15_min_system.py path/to/img.png        # 跑一张真图
+    python3 lab15_min_system.py --batch dir/           # 跑一个目录，打印结论分布
+    python3 lab15_min_system.py path/to/img.png --observe   # 降级：只记录，不拦
 依赖：numpy、opencv-python。产物：out/results/*.json、*_marked.png、*_report.md。
 """
 
@@ -414,7 +414,7 @@ if __name__ == "__main__":
 跑它：
 
 ```bash
-python3 min_system.py --selftest
+python3 labs/15-min-system/lab15_min_system.py --selftest
 ```
 
 预期输出（本机实跑，OpenCV 5.1.0，numpy 2.5.x）：
@@ -444,7 +444,7 @@ selftest: 5/5 与期望一致
  "version": {"config": "spec-12R22.5.yaml@3", "code": "lab15-1.0"}}
 ```
 
-真图这样跑：把展开图放进任意一个目录，`python3 min_system.py --batch 该目录/`，每张图产出三个文件，终端打印结论分布。手上没有真图时，`--selftest` 用合成图把链路跑通——合成图能验证坐标、单位、融合、输出格式，验证不了真实成像下的对比度，那一部分只能等数据到手再补。设备不稳想演练降级，加 `--observe`，所有结论变成“复核”，日志照记。
+真图这样跑：把展开图放进任意一个目录，`python3 labs/15-min-system/lab15_min_system.py --batch 该目录/`，每张图产出三个文件，终端打印结论分布。手上没有真图时，`--selftest` 用合成图把链路跑通——合成图能验证坐标、单位、融合、输出格式，验证不了真实成像下的对比度，那一部分只能等数据到手再补。设备不稳想演练降级，加 `--observe`，所有结论变成“复核”，日志照记。
 
 ## 读完后你应该能回答
 

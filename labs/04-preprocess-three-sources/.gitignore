@@ -1,0 +1,5 @@
+# 运行产物：三种合成源与每一步的中间结果
+src_A_16bit.png
+src_B_rgb8.png
+src_C_low8.png
+trace/

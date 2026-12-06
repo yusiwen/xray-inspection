@@ -158,7 +158,7 @@ Lab 14 的输出图就是第一张与第三张的合并：黄色箭头铺满纹�
 
 目标：把第 11 章 Lab 5 的测量包成一个第 26 章定义的检查项——三层配置在文件开头，`measure` 只读配置，`judge` 只读规则表，`run` 产出一条能进判定记录的 JSON，并在图上标出超差区域。
 
-把下面的代码存成 `cord_geometry.py`，工作目录是仓库根，依赖只有 `numpy` 与 `opencv-python`。整份 221 行，从配置到判定到出图，没有省略。
+把下面的代码存成 `labs/14-cord-item/lab14_cord_geometry.py`，依赖只有 `numpy` 与 `opencv-python`。整份 223 行，从配置到判定到出图，没有省略。
 
 ```python
 """Lab 14：把帘线几何测量接进检查项配置，输出 JSON 判定。"""
@@ -383,11 +383,12 @@ if __name__ == "__main__":
           % (hit, len(cases), worst_ang, worst_pitch, "PASS" if ok else "FAIL"))
     print(json.dumps(run("T-bend", synth(seed=3, angle_deg=22.0, pitch_px=14.0,
                                          bend=(170, 150, 22.0, 6.0))), ensure_ascii=False, indent=1))
+    raise SystemExit(0 if ok else 1)          # 退出码才是验收判据，人看输出只用来核对
 ```
 
 ### 期望输出
 
-`python3 cord_geometry.py` 在 320×320 的合成图上跑五个案例，输出六行摘要加一条完整 JSON。你会看到（实测，opencv 5.1.0、numpy 2.5.5）：
+`python3 labs/14-cord-item/lab14_cord_geometry.py` 在 320×320 的合成图上跑五个案例，输出六行摘要加一条完整 JSON。你会看到（实测，opencv 5.1.0、numpy 2.5.5）：
 
 ```text
 T-ok    angle= 21.88 (-0.12)  pitch= 13.97 px (-0.03)  bend= 0.00  OK     want OK    
@@ -472,10 +473,10 @@ verdict 4/4  误差上限 角度 0.12° 间距 0.04 px  PASS
 ### 验证命令与通过标准
 
 ```bash
-python3 cord_geometry.py
+python3 labs/14-cord-item/lab14_cord_geometry.py
 ```
 
-通过标准三条，全部满足才算过：
+通过标准三条，全部满足才算过（退出码 0 才算过）：
 
 1. 输出的第 6 行是 `verdict 4/4`，四个案例的判定与预期全部一致。
 2. 角度误差上限不超过 1.00°、间距误差上限不超过 1.00 px（本次实测 0.12° 与 0.04 px，还差一个数量级的余量）。

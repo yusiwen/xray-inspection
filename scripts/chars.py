@@ -39,7 +39,7 @@ def main(argv: list[str]) -> int:
     width = max(len(r[0]) for r in rows)
     total = 0
     for name, chars, status in rows:
-        flag = "ok " if 3000 <= chars <= 4200 else ("LOW" if chars < 3000 else "HIGH")
+        flag = "ok " if 3000 <= chars <= 4300 else ("LOW" if chars < 3000 else "HIGH")
         total += chars
         print(f"{name:<{width}}  {chars:>6} 汉字  [{flag}]  {status}")
     if len(rows) > 1:

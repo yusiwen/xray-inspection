@@ -158,8 +158,8 @@ torch 什么时候装：第 18 章。在那之前装它，只会让你把时间�
 """Lab 1：一张轮胎 X 光图 -> 直方图 PNG、缩略图、分区标注 JSON。
 
 在仓库根执行：
-    python3 labs/01-first-look/first_look.py data/raw/tire.png --out artifacts/01-first-look
-    python3 labs/01-first-look/first_look.py --synthetic --out artifacts/01-first-look
+    python3 labs/01-first-look/lab1_first_look.py data/raw/tire.png --out artifacts/01-first-look
+    python3 labs/01-first-look/lab1_first_look.py --synthetic --out artifacts/01-first-look
 """
 from __future__ import annotations
 

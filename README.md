@@ -48,6 +48,18 @@ python3 scripts/probe.py --progress   # 单独重写附录 G 的进度表
 **当前没有接 CI**：`verify.sh` 是为 CI 写的（无参数、无网络、只写 `book/`），但仓库还没有远端与工作流。本地通过不等于 CI 通过，这句话不能省。
 
 
+## 跑配套代码
+
+16 个 Lab 在 `labs/`，每个都能独立运行并自己判定通过与否：
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python numpy opencv-python-headless pillow scikit-image
+python3 scripts/labs_smoke.py          # 全部跑一遍，缺一个或挂一个都返回非零
+```
+
+代码与正文的代码块是同一份，`labs_smoke.py` 会逐行比对两边。
+
 ## 约定
 
 正文中文，代码与路径英文。每条事实标注来源类型（实测 / 算术 / 引用 / 常识 / 判断），每个数字都能指回它的出处。细则见[写作与格式约定](src/appendix/conventions.md)。

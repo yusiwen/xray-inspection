@@ -26,6 +26,7 @@ run() {
 run "gate selftest"        python3 scripts/gate.py --selftest
 run "quality gate"         python3 scripts/gate.py --quiet
 run "counts and structure" python3 scripts/probe.py --quiet
+run "labs: every lab runs" python3 scripts/labs_smoke.py --quiet
 
 MDBOOK="$(command -v mdbook || true)"
 if [ -z "${MDBOOK}" ]; then

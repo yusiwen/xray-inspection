@@ -1,0 +1,18 @@
+[project]
+name = "tire-xray-book-labs"
+version = "0.1.0"
+description = "《轮胎 X 光缺陷检测：从零到上线》配套实验代码"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "opencv-python-headless>=4.8",
+  "pillow>=10",
+  "scikit-image>=0.22",
+]
+
+[project.optional-dependencies]
+# 训练类 Lab（10、11、12）额外需要；其余 Lab 只用上面的四个包
+torch = ["torch>=2.2"]
+
+[tool.uv]
+package = false
