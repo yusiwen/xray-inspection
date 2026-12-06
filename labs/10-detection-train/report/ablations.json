@@ -1,0 +1,32 @@
+[
+ {
+  "name": "w48 / lr3e-4 / 10 epoch",
+  "epochs": 10,
+  "width": 48,
+  "lr": 0.0003,
+  "cls_balance": false,
+  "valid_map": 0.185,
+  "valid_top1": null,
+  "note": "只跑到 10 轮就停了，曲线还在爬，用来确认实现没坏"
+ },
+ {
+  "name": "w64 / lr5e-4 / 60 epoch（选中）",
+  "epochs": 60,
+  "width": 64,
+  "lr": 0.0005,
+  "cls_balance": false,
+  "valid_map": 0.323,
+  "valid_top1": 0.336,
+  "note": "第 57 轮最高；后面两轮 lr 衰减后只动 0.003"
+ },
+ {
+  "name": "w64 / lr5e-4 / 60 epoch + 逆频率类权重",
+  "epochs": 60,
+  "width": 64,
+  "lr": 0.0005,
+  "cls_balance": true,
+  "valid_map": 0.3265,
+  "valid_top1": 0.126,
+  "note": "AP 在噪声内；每图 1 框命中掉到 0.126，原因见下一段"
+ }
+]

@@ -8,3 +8,9 @@ labs/*/report.md
 labs/*/report.missed.csv
 labs/*/out/
 labs/*/verdict_*.png
+# Lab 11 分割：权重与训练日志不进库，只留 report/ 与代码
+labs/11-segmentation-train/artifacts/
+labs/11-segmentation-train/checkpoints/
+labs/11-segmentation-train/logs/
+labs/11-segmentation-train/*.log
+labs/11-segmentation-train/*.pt

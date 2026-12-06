@@ -98,7 +98,11 @@ def find_labs() -> tuple[list[tuple[str, Path]], list[str]]:
         num = int(m.group(1))
         scripts = sorted(p for p in d.glob("lab*.py") if p.name != "__init__.py")
         if scripts:
-            out.append((d.name, scripts[0]))
+            # A lab may ship more than one script (Lab 10 now has a trainer and an
+            # evaluator). Every one of them must pass; the book only quotes the
+            # code of the one it prints, which is what check_sync compares.
+            for sc in scripts:
+                out.append((f"{d.name}/{sc.name}", sc))
             present.add(num)
         elif (d / "NO_CODE.md").exists():
             present.add(num)
@@ -154,7 +158,7 @@ def main(argv: list[str]) -> int:
         for name, code, tail, secs in rows:
             mark = "ok  " if code == 0 else f"FAIL({code})"
             print(f"{name:<{width}}  {mark:9} {secs:5.1f}s  {tail}")
-        print(f"\n{len(labs) - len(failures)}/{len(labs)} labs passed")
+        print(f"\n{len(labs) - len(failures)}/{len(labs)} scripts passed")
 
     if not quiet:
         print(f"code sync: {len(LAB_CHAPTER) - len(synced)}/{len(LAB_CHAPTER)} labs match their chapter")

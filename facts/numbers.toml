@@ -13,7 +13,7 @@
 id = "N01"
 ref = "R1"
 page = "src/appendix/datasets.md"
-expect = ["1905 张（训练 1142 / 验证 382 / 测试 381）", "480×480", "CC BY 4.0"]
+expect = ["1905 张（训练 1142 / 验证 382 / 测试 381）", "745 张是 256×256", "480×480", "CC BY 4.0"]
 note = "轮胎数据集规模与许可"
 
 [[number]]
@@ -48,8 +48,8 @@ note = "GDXray 各组规模，论文表格口径"
 id = "N06"
 ref = "R5"
 page = "src/appendix/datasets.md"
-expect = ["356 缺陷 / 2979 正常", "230×630"]
-note = "KSDD2 规模"
+expect = ["356 缺陷 / 2979 正常", "597–665", "184–241"]
+note = "KSDD2 规模与真实像素尺寸；230×630 是论文口径，实测不符，两类数字都要保留"
 
 [[number]]
 id = "N07"
