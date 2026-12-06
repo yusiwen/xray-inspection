@@ -1,0 +1,49 @@
+{
+ "ckpt": "artifacts/best.pt",
+ "device": "cuda",
+ "tyre_threshold": 0.50805,
+ "domains": {
+  "ksdd2": {
+   "n": {
+    "DEFECT": 110,
+    "ND": 894
+   },
+   "score_by_label": {
+    "DEFECT": {
+     "mean": 0.018497800225899978,
+     "p50": 0.010761965997517109,
+     "p95": 0.07202353216707705
+    },
+    "ND": {
+     "mean": 0.009407637552806162,
+     "p50": 0.008978107012808323,
+     "p95": 0.012107077334076162
+    }
+   },
+   "auc_nd_vs_defect": 0.7921496847671344,
+   "auc_vs_each": {
+    "DEFECT": 0.7921496847671344
+   },
+   "thresholds": {
+    "0.300": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.500": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.508": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.700": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    }
+   },
+   "skipped": 0,
+   "root": "../../data/interim/ksdd2/test"
+  }
+ }
+}

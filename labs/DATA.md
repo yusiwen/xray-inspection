@@ -43,3 +43,23 @@ Zenodo 记录写的是 480×480，**实测不是**：1142 张训练图里 745 �
 ## 未采用的公开数据
 
 GDXray、MVTec AD、Severus 等见[附录 C](../src/appendix/datasets.md)。选择用上面两份而不是 GDXray 的理由：同主题（真轮胎）、标注现成、许可允许商用；GDXray 只允许研究与教育用途，作为“可选第二数据集”保留在正文里。
+
+## RIAWELC（焊缝 X 光，跨域对照用）
+
+| 项 | 值 |
+|---|---|
+| 来源 | `https://raw.githubusercontent.com/stefyste/RIAWELC/master/Dataset_partitioned/RIAWELC_dataset.partNN.rar`（19 卷，每卷 26,214,400 字节） |
+| 落地页 | `https://github.com/stefyste/RIAWELC` |
+| 获取日期 | 2026-12-06 |
+| 总量 | 483 MB（19 卷） |
+| 清单哈希 | 待解包后按「文件名 + 字节数」排序再哈希（多卷 RAR 单卷哈希没有意义） |
+| 许可 | 作者声明 freely released，使用时需引 ICMECE 2022 与 Manufacturing Letters 两篇论文 |
+| 解包到 | `data/interim/riawelc/` |
+
+形状：24,407 张 224×224 8-bit PNG，4 类：LP（lack of penetration）、PO（porosity）、CR（cracks）、ND（无缺陷）。
+
+**为什么用它而不是 GDXray**：GDXray 的全部下载链接在 2026-12-06 实测已失效——README 里的 `Castings.zip` 返回 Dropbox `File Deleted`，官网 `domingomery.ing.uc.cl/material/gdxray` 指向的共享文件夹同样已删。RIAWELC 是同一模态（X 光透射）、不同工件（焊缝），而且**有 ND 类**，这是公开数据里少见的、能量误报的合格品样本。
+
+## 一次重要提醒：数据集链接会死
+
+GDXray 的例子不是孤例。这两个数据集的 `recheck_by` 都设了 6 个月，到期时先做的事是**打开链接看还在不在**，而不是改日期。

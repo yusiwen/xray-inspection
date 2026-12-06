@@ -18,7 +18,8 @@
 
 | 数据集 | 内容 | 规模 | 许可 | 结论 | 来源 |
 |---|---|---|---|---|---|
-| GDXray（GRIMA，PUC Chile） | 五组：铸件、焊缝、行李、自然物、装置；铸件 2727 张带 bbox，焊缝 88 张带 mask | 共 19407 张（另有 21100+ 的 GDXray+ 版本），约 3.5 GB | **仅研究与教育用途，禁止再分发与商用** | 最适合 POC：同模态、缺陷稀疏、汽车零件。但**用它的权重不能交付给商业客户** | {R3}{R4} |
+| GDXray（GRIMA，PUC Chile；**2026-12-06 实测各下载链接均已失效**） | 五组：铸件、焊缝、行李、自然物、装置；铸件 2727 张带 bbox，焊缝 88 张带 mask | 共 19407 张（另有 21100+ 的 GDXray+ 版本），约 3.5 GB | **仅研究与教育用途，禁止再分发与商用** | 最适合 POC：同模态、缺陷稀疏、汽车零件。但**用它的权重不能交付给商业客户** | {R3}{R4} |
+| RIAWELC（焊缝 X 光，GitHub） | 焊缝射线图，4 类：LP（lack of penetration）、PO（porosity）、CR（cracks）、ND（无缺陷）；**只有图像级标签，没有框** | 24407 张 224×224 PNG | 作者声明 freely released（需引两篇论文） | 本书用它做「换工件」的跨域对照：同模态（X 光）、不同对象（焊缝），且有 ND 类可量误报 | {R14} |
 | GDXray Welds 的圆环比对子集（W0003） | ISO 17636-1 A 级拍的焊缝胶片数字化 | 67 张 | 随 GDXray | 适合验证极稀疏缺陷的漏检分析 | {R4} |
 
 许可原话值得记一遍：research and educational purposes only, redistribution and commercial use are prohibited（引用，{R3}）。它约束的不只是数据本身，还包括拿它训出来的权重。

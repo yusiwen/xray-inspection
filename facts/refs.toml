@@ -45,7 +45,7 @@ license = "仅研究与教育用途，禁止再分发与商用"
 verified = "2026-12-06"
 recheck_by = "2027-06-06"
 quote = "The X-ray images included in GDXray+ can be used free of charge for research and educational purposes only. Redistribution and commercial use are prohibited."
-note = "许可红线，见附录 C 第四节"
+note = "许可红线，见附录 C 第四节。2026-12-06 复检：README 里的 Castings.zip 返回 Dropbox File Deleted，官网 domingomery.ing.uc.cl/material/gdxray 指向的共享文件夹同样已删——数据本体已不可下载，只剩许可与论文可引"
 
 [[ref]]
 id = "R4"
@@ -160,3 +160,14 @@ verified = "2026-12-06"
 recheck_by = "2027-12-06"
 quote = "工业视觉质检中两位质检员对同一批图的一致性通常在 Kappa 0.6–0.75 之间；这是经验区间，任何项目都应自己实测后再引用"
 note = "判断类引用，不是外部事实；正文必须写成判断，不能写成实测"
+
+[[ref]]
+id = "R14"
+kind = "dataset"
+title = "RIAWELC: A Novel Dataset of Radiographic Images for Automatic Weld Defects Classification（GitHub）"
+url = "https://github.com/stefyste/RIAWELC"
+license = "作者声明 freely released；使用时需引用 ICMECE 2022 与 Manufacturing Letters 两篇论文"
+verified = "2026-12-06"
+recheck_by = "2027-06-06"
+quote = "The RIAWELC dataset collects 24,407 224x224 8-bit radiographic images digitalized in the .png format. Four classes of weld defects are represented: lack of penetration (LP), porosity (PO), cracks (CR) and no defect (ND)."
+note = "本书用作跨工件（轮胎→焊缝）的对照数据；只有图像级分类标签，没有检测框，所以只能量有无判别的迁移，不能量定位迁移"
