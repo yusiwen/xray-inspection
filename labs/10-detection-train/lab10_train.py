@@ -31,6 +31,12 @@ from model import CenterNetLite, CenterNetLoss, count_params, decode  # noqa: E4
 
 SIZE = 480  # 统一到 480 空间；原始数据混着 256 与 480 两种边长
 CLASS_NAMES = {0: "2#-open", 1: "cords_defects", 2: "impurity", 3: "belt_cuobian"}
+# 验收项：产线的复核预算是「每图只看一个位置」。所以除了 mAP 和误报预算曲线，
+# 还要回答一个更朴素的问题——只报一个框时，它落在真缺陷上的概率是多少。
+# 过半是底线：低于一半，复核员按提示去看还不如自己随机挑，这个提示就是负价值。
+ACCEPTANCE = {
+    "one_box_per_image_recall": 0.50,
+}
 
 
 # ------------------------------------------------------------------ selftest
@@ -276,6 +282,20 @@ env -u PYTHONPATH ../../.venv/bin/python {M['commands']['eval_from_ckpt'][7:]}
 | 推理 | valid {M['timing']['predict_valid_s']} s（{va['n_images']} 张）、test {M['timing']['predict_test_s']} s（{te['n_images']} 张），batch 16 |
 | 评测 + 报告 | {M['timing']['total_s']} s（本次这只是评测与生成报告；训练是一次性的 {tr_['train_seconds']} s，端到端约 {tr_['train_seconds'] + M['timing']['total_s']:.0f} s） |
 
+## 验收
+
+这个 Lab 的验收不是「精度越高越好」，而是一条能判 pass/fail 的线：
+
+| 项 | 门槛 | 实测 | 判定 |
+|---|---|---|---|
+| 每图只报 1 框时的命中率 | {M['acceptance']['criteria']['one_box_per_image_recall']['bar']:.2f} | {M['acceptance']['measured']['one_box_per_image_recall']:.4f}（{M['acceptance']['measured']['hit']}/{M['acceptance']['measured']['n_images']} 张） | **{M['acceptance']['verdict'].upper()}** |
+
+门槛 0.50 的来由：产线的复核预算是每图看一个位置，只报一个框时命中率若不过半，
+复核员按提示去看还不如自己随便挑——这种提示是负价值。这一项与 mAP、误报预算曲线
+并列，因为 mAP 0.31 的模型完全可能在「只报一框」的用法下毫无用处，反之亦然。
+
+当前差 {M['acceptance']['gap']:+.4f}。
+
 ## 结果
 
 选点：valid 上 AP@0.5 最高的是第 {tr_['best_epoch']} epoch（mAP {tr_['best_valid_map']:.4f}），用它做后面全部评测。固定误报预算在这台机器上取每图 {budget} 个假框，阈值 {thr} 在 valid 上选出，然后**原样**用到 test。
@@ -395,7 +415,7 @@ def run(args) -> int:
         t0 = time.time()
         tr_res = train_mod.train(root, out, epochs=args.epochs, batch=args.batch, lr=args.lr,
                                  width=args.width, workers=args.workers, amp=not args.no_amp,
-                                 cls_balance=args.cls_balance)
+                                 cls_balance=args.cls_balance, seed=args.seed)
         print(f"训练完成 {time.time() - t0:.1f}s，best epoch {tr_res['best']['epoch']} "
               f"valid mAP {tr_res['best']['valid_map']:.4f}")
         model, ck = load_model(out / "best.pt", dev)
@@ -435,6 +455,21 @@ def run(args) -> int:
                  "top1": ev.top1_point(bl_te, gts["test"])},
     }
 
+    top1_te = ev.top1_point(preds_te, gts["test"])
+    bar = ACCEPTANCE["one_box_per_image_recall"]
+    acc = {
+        "criteria": {
+            "one_box_per_image_recall": {
+                "bar": bar,
+                "why": "每图只报 1 个框（产线复核预算）；过半才说明提示比随机挑位置有用",
+            },
+        },
+        "measured": {"one_box_per_image_recall": top1_te["recall"],
+                     "n_images": len(gts["test"]), "hit": top1_te["hit"]},
+        "verdict": "pass" if top1_te["recall"] >= bar else "fail",
+        "gap": round(top1_te["recall"] - bar, 4),
+    }
+
     M = {
         "lab": "10-detection-train",
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -456,19 +491,20 @@ def run(args) -> int:
         },
         "train": {
             "epochs": tr_res["epochs"], "batch": tr_res["batch"], "lr": tr_res["lr"],
-            "width": tr_res["width"], "params": tr_res["params"],
+            "width": tr_res["width"], "params": tr_res["params"], "seed": args.seed,
             "train_seconds": tr_res["train_seconds"],
             "best_epoch": tr_res["best"]["epoch"], "best_valid_map": tr_res["best"]["valid_map"],
             "selection": "valid AP@0.5 最高的 epoch",
             "log": tr_res["log"],
         },
+        "acceptance": acc,
         "eval": {
             "iou_thr": ev.IOU_THR, "budget_fppi": args.budget,
             "valid": {"ap": ap_va, "n_images": len(gts["valid"]), "op": op_va,
                       "top1": ev.top1_point(preds_va, gts["valid"]),
                       "thr": thr_sel, "box_stats": stats["valid"],
                       "sweep": ev.sweep(preds_va, gts["valid"], num_classes=nc)},
-            "test": {"ap": ap_te, "n_images": len(gts["test"]), "op": op_te,
+            "test": {"ap": ap_te, "n_images": len(gts["test"]), "op": op_te, "top1": top1_te,
                      "top1": ev.top1_point(preds_te, gts["test"]),
                      "box_stats": stats["test"],
                      "sweep": ev.sweep(preds_te, gts["test"], num_classes=nc)},
@@ -485,6 +521,7 @@ def run(args) -> int:
             # 这条要写真正跑出这份权重的命令，不能写 argparse 默认值（--ckpt 时默认值不对）
             "train": (f"python lab10_train.py --data {args.data} --epochs {tr_res['epochs']} "
                       f"--batch {tr_res['batch']} --lr {tr_res['lr']} --width {tr_res['width']}"
+                      f" --seed {tr_res.get('seed', 0)}"
                       + (" --cls-balance" if tr_res.get("cls_balance") else "")),
             "eval_from_ckpt": f"python lab10_train.py --data {args.data} --ckpt artifacts/best.pt",
         },
@@ -502,6 +539,8 @@ def run(args) -> int:
           f"（阈值 {thr_sel['threshold']} 来自 valid）  "
           f"基线 mAP {bl['test']['ap']['map']:.4f}  "
           f"全流程 {M['timing']['total_s']}s")
+    print(f"验收 每图1框命中 {top1_te['recall']:.4f} vs 门槛 {bar:.2f} → "
+          f"{acc['verdict'].upper()}（差 {acc['gap']:+.4f}）")
     print(f"报告：{(HERE / 'report' / 'report.md').relative_to(ROOT)}")
     return 0
 
@@ -518,6 +557,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--width", type=int, default=48)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--seed", type=int, default=0, help="一并控制权重初始化、shuffle 顺序、增广流")
     ap.add_argument("--topk", type=int, default=100)
     ap.add_argument("--budget", type=float, default=0.5, help="每图允许的假框数")
     ap.add_argument("--no-amp", action="store_true")

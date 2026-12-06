@@ -42,17 +42,21 @@ def class_weights(items, num_classes: int = 4, power: float = 1.0,
 def train(root: Path, out_dir: Path, epochs: int = 30, batch: int = 12,
           lr: float = 3e-4, width: int = 48, workers: int = 6, size: int = 480,
           stride: int = 4, num_classes: int = 4, device: str | None = None,
-          amp: bool = True, quiet: bool = False, cls_balance: bool = False) -> dict:
+          amp: bool = True, quiet: bool = False, cls_balance: bool = False,
+          seed: int = 0) -> dict:
     dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     if dev.type == "cuda":
         torch.backends.cudnn.benchmark = True
-    torch.manual_seed(0)
-    np.random.seed(0)
+    # One seed drives all three: weight init, the shuffle order, and the
+    # per-sample augmentation streams inside TireDet. Multi-seed runs are only
+    # meaningful if a seed change reaches every one of them.
+    torch.manual_seed(seed)
+    np.random.seed(seed)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     train_items = scan_split(root, "train")
     valid_items = scan_split(root, "valid")
-    ds_tr = TireDet(train_items, num_classes, size, stride, train=True)
+    ds_tr = TireDet(train_items, num_classes, size, stride, train=True, seed=seed)
     ds_va = TireDet(valid_items, num_classes, size, stride, train=False)
     ds_va_eval = ds_va
 

@@ -158,13 +158,13 @@ class TireDet(Dataset):
     """train 模式做增广并直接给训练目标；eval 模式不加增广，返回真值框。"""
 
     def __init__(self, items: list[Item], num_classes: int = 4, size: int = 480,
-                 stride: int = 4, train: bool = False):
+                 stride: int = 4, train: bool = False, seed: int = 0):
         self.items = items
         self.num_classes = num_classes
         self.size = size
         self.stride = stride
         self.train = train
-        self.seed = 0      # 训练循环每个 epoch 改一次，保证增广可复现
+        self.seed = seed   # 增广流的基种子；多 seed 实验靠它区分
         self.epoch = 0
 
     def __len__(self) -> int:
