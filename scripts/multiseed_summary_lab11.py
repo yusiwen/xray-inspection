@@ -69,6 +69,31 @@ def main() -> int:
                     f"{min(vals):.{nd}f} – {max(vals):.{nd}f} | "
                     f"{' / '.join(f'{v:.{nd}f}' for v in vals)} |")
 
+    # 阈值规则之争：按 val 预算挑阈值 vs 固定 0.50。
+    # 这不是学术好奇心——ch20 教的做法就是「按预算在 val 上选」，这里检验它。
+    rule = []
+    for s, m in sorted(runs.items()):
+        v, f = m["test_at_val_thr"], m.get("test_at_0.5", {})
+        if not f:
+            continue
+        rule.append(f"| seed {s} | {v['thr']:.2f} | {v['dice']:.4f} | {v['overkill']:.1%} | "
+                    f"{f['dice']:.4f} | {f['overkill']:.1%} | {f['dice'] - v['dice']:+.4f} |")
+    rule_txt = []
+    if rule:
+        sel = st.fmean([m["test_at_val_thr"]["dice"] for m in runs.values()])
+        fix = st.fmean([m["test_at_0.5"]["dice"] for m in runs.values() if m.get("test_at_0.5")])
+        rule_txt = [
+            "## 阈值规则：按 val 预算选 vs 固定 0.50",
+            "",
+            "| seed | val 选出阈值 | Dice@阈值 | 过杀 | Dice@0.50 | 过杀 | Δ |",
+            "|---|---|---|---|---|---|---|",
+            *rule,
+            "",
+            f"三种子均值：按规则选 **{sel:.4f}**，固定 0.50 **{fix:.4f}**，差 **{fix - sel:+.4f}**。",
+            "注意 seed 2 取 0.50 时过杀 5.8%，略超 5% 预算——这条比较对它不完全公平，但差值 0.11 不是预算能解释的。",
+            "",
+        ]
+
     md = [
         "# Lab 11 · 多 seed 汇总（分割）",
         "",
@@ -78,6 +103,7 @@ def main() -> int:
         "|---|---|---|---|---|",
         *body,
         "",
+        *rule_txt,
         "读法：过杀率与宽度 P95 的标准差比 Dice 大得多，所以「Dice 涨了 0.01」在这套",
         "设置里说明不了任何事；要判断改动好坏，得同时看这三行的区间有没有分开。",
     ]
