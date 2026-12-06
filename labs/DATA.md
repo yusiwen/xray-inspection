@@ -58,6 +58,10 @@ GDXray、MVTec AD、Severus 等见[附录 C](../src/appendix/datasets.md)。选�
 
 形状：24,407 张 224×224 8-bit PNG，4 类：LP（lack of penetration）、PO（porosity）、CR（cracks）、ND（无缺陷）。
 
+解包注意：本机 p7zip 23.01 解这套 RAR5 时对 23130 个成员报 `Unsupported Method`，解出来全是 0 字节文件（文件数对、大小不对，最容易骗过人）。换 `unrar 7.00` 后 24,407 张全部正常，510 MB。**校验方式不是数文件个数，是数“大于 1 KB 的文件个数”。**
+
+目录名是意大利语：`DB - Copy/{training,validation,testing}/{Difetto1,Difetto2,Difetto4,NoDifetto}`。README 里的 LP/PO/CR 与 Difetto1/2/4 的对应关系没有给出，本书只用「有缺陷 vs 无缺陷」二分类，所以不需要这个映射。
+
 **为什么用它而不是 GDXray**：GDXray 的全部下载链接在 2026-12-06 实测已失效——README 里的 `Castings.zip` 返回 Dropbox `File Deleted`，官网 `domingomery.ing.uc.cl/material/gdxray` 指向的共享文件夹同样已删。RIAWELC 是同一模态（X 光透射）、不同工件（焊缝），而且**有 ND 类**，这是公开数据里少见的、能量误报的合格品样本。
 
 ## 一次重要提醒：数据集链接会死

@@ -1,0 +1,49 @@
+{
+ "ckpt": "artifacts/best.pt",
+ "device": "cuda",
+ "tyre_threshold": 0.50805,
+ "domains": {
+  "foreign": {
+   "n": {
+    "DEFECT": 18407,
+    "ND": 6000
+   },
+   "score_by_label": {
+    "DEFECT": {
+     "mean": 0.01555261396374767,
+     "p50": 0.010523345321416855,
+     "p95": 0.04478030614554889
+    },
+    "ND": {
+     "mean": 0.008263751667691395,
+     "p50": 0.00790437776595354,
+     "p95": 0.01048063114285469
+    }
+   },
+   "auc_nd_vs_defect": 0.8704196501331015,
+   "auc_vs_each": {
+    "DEFECT": 0.8704196501331015
+   },
+   "thresholds": {
+    "0.300": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.500": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.508": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    },
+    "0.700": {
+     "nd_flagged": 0.0,
+     "defect_flagged": 0.0
+    }
+   },
+   "skipped": 0,
+   "root": "../../data/interim/riawelc"
+  }
+ }
+}

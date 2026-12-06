@@ -42,8 +42,12 @@ from model import CenterNetLite  # noqa: E402
 
 SIZE = 480
 TYRE_THR = 0.50805  # the operating point chosen on tyre valid, see report/report.md
-TOKENS = {"nd": "ND", "lp": "LP", "po": "PO", "cr": "CR",
-          "normal": "ND", "defect": "DEFECT", "ok": "ND"}
+# RIAWELC ships Italian folder names: NoDifetto / Difetto1 / Difetto2 / Difetto4.
+# Order matters: nodifetto must be tested before difetto, and the regex below
+# anchors on non-letters so "nodifetto" does not also match "difetto".
+TOKENS = {"nodifetto": "ND", "difetto": "DEFECT",
+          "normal": "ND", "defect": "DEFECT", "ok": "ND",
+          "nd": "ND", "lp": "LP", "po": "PO", "cr": "CR"}
 
 
 def label_of(path: Path, root: Path) -> str | None:
@@ -152,7 +156,21 @@ def report(items: list[tuple[Path, str]], sc: np.ndarray) -> dict:
             "nd_flagged": float((neg > t).mean()) if len(neg) else None,
             "defect_flagged": float((pos > t).mean()) if len(pos) else None,
         }
+    # Re-calibrating on the new domain is what a team would actually do after
+    # transferring a model: the tyre threshold is meaningless here (scores drop
+    # 30x), but the ranking may still be usable. Report what recall you get at
+    # fixed false-alarm budgets set on the foreign domain's own OK images.
+    recal = {}
+    if len(neg) and len(pos):
+        for budget in (0.01, 0.05, 0.10):
+            t = float(np.percentile(neg, 100 * (1 - budget)))
+            recal[f"fp<={budget:.0%}"] = {
+                "threshold": round(t, 5),
+                "recall": float((pos > t).mean()),
+                "overkill_actual": float((neg > t).mean()),
+            }
     return {
+        "domain_calibrated": recal,
         "n": {k: len(v) for k, v in sorted(by.items())},
         "score_by_label": {k: {"mean": float(np.mean(v)), "p50": float(np.median(v)),
                                "p95": float(np.percentile(v, 95))} for k, v in sorted(by.items())},
@@ -200,6 +218,8 @@ def main(argv: list[str]) -> int:
         r["root"] = str(root)
         result["domains"][name] = r
         print(f"[{name}] AUC(ND vs 缺陷) = {r['auc_nd_vs_defect']:.3f}", flush=True)
+        for k, v in r.get("domain_calibrated", {}).items():
+            print(f"     重标定 {k}: thr={v['threshold']:.4f} 召回={v['recall']:.3f} 实际过杀={v['overkill_actual']:.3f}", flush=True)
         for k, v in r["score_by_label"].items():
             print(f"     {k:7} n={r['n'][k]:6} mean={v['mean']:.4f} p50={v['p50']:.4f} p95={v['p95']:.4f}", flush=True)
 
