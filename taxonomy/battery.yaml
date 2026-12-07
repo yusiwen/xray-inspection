@@ -1,0 +1,19 @@
+# 18650 电芯卷绕：第三个工件，也是框架里第一个真正的 measure 检查项。
+# 标签是逐像素的线（不是框），所以 label_granularity 写 pixel；type 与粒度是两件事，
+# 这里正好反过来：类型是「量尺寸」，标签却只能是像素——公开数据没有「每圈一个实例」的标注。
+domain: battery
+items:
+  winding_geometry:
+    type: measure
+    classes: [winding_line]
+    metrics: [turns_abs_err, pitch_rel_err, length_rel_err, line_f1]
+    label_granularity: pixel
+    note: >
+      数据集 README 明写：展开图里每条绕组是一条几像素宽的亮线，即负极的铜集流体；
+      label 是沿线画的带。所以真值是「每条线的半径」，不是「某条边」——这一点决定了
+      检测器要选哪一族峰（铜箔在本次扫描里是较弱的那条脊）。
+      列=半径，标称 8.89 µm/列；README 给出按切片的裁剪差异 8.83–8.98 µm（约 1 %），
+      因此测量精度不能报得比 1 % 更细。
+      参考标签由网络草稿经标注员修正、专家批准：375 张里 59 张与草稿完全一致，
+      pixels_changed 中位 23、最大 6,500 —— 标签不是独立真值，证据包里要带上这个字段。
+id_map: {}

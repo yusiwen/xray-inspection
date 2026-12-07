@@ -19,6 +19,7 @@ import pytest
 from PIL import Image
 
 from qif import taxonomy
+from qif.adapters.battery_unroll import BatteryUnroll
 from qif.adapters.ksdd2_mask import KSDD2Mask
 from qif.adapters.tire_yolo import TireYolo
 from qif.adapters.weld_folders import WeldFolders
@@ -30,6 +31,8 @@ ADAPTERS = {
     "tire": (DATA, "taxonomy/tire.yaml", TireYolo),
     "weld": (DATA / "riawelc", "taxonomy/weld.yaml", WeldFolders),
     "ksdd2": (DATA / "ksdd2", "taxonomy/ksdd2.yaml", KSDD2Mask),
+    # 第三个工件：数据在 data/raw 而不是 data/interim，因为它没有被任何 Lab 处理过
+    "battery": (ROOT / "data" / "raw" / "battery18650", "taxonomy/battery.yaml", BatteryUnroll),
 }
 
 SAMPLE_N = 12   # 每个 adapter 抽查 12 张，够了；全量遍历留给 counts 测试
@@ -152,6 +155,17 @@ def test_weld_counts() -> None:
     assert sum(v["n"] for v in counts.values()) == 24407
     assert sum(v["negative"] for v in counts.values()) == 6000
     assert sum(v["positive"] for v in counts.values()) == 18407
+
+
+def test_battery_counts() -> None:
+    """375 张、四个集合；切片表就是索引，数错了说明读到别的东西。"""
+    a = build("battery")
+    counts = a.counts()
+    assert {k: v["n"] for k, v in counts.items()} == {
+        "train": 48, "valid": 12, "test": 160, "additional_test": 155}
+    assert sum(v["n"] for v in counts.values()) == 375
+    # 每个切片都带掩膜：这不是「有缺陷/无缺陷」的数据集，而是逐像素标线
+    assert all(v["positive"] == v["n"] for v in counts.values())
 
 
 def test_ksdd2_counts() -> None:

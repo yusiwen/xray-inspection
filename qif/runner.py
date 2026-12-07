@@ -28,19 +28,22 @@ import torch
 import yaml
 
 from qif import acceptance, evidence, operating, taxonomy
+from qif.adapters.battery_unroll import BatteryUnroll
 from qif.adapters.ksdd2_mask import KSDD2Mask
 from qif.adapters.tire_yolo import TireYolo
 from qif.adapters.weld_folders import WeldFolders
 from qif.evaluate.base import EvalResult
 from qif.evaluate import detection as det_eval
 from qif.evaluate import image_level as img_eval
+from qif.evaluate import measure as measure_eval
 from qif.evaluate import segmentation as seg_eval
 from qif.infer import ground_truth, infer_positive_scores, predict
 from qif.models.centernet_lite import CenterNetLite
 from qif.models.unet import UNet
 
 ROOT = Path(__file__).resolve().parent.parent
-ADAPTERS = {"tire_yolo": TireYolo, "weld_folders": WeldFolders, "ksdd2_mask": KSDD2Mask}
+ADAPTERS = {"tire_yolo": TireYolo, "weld_folders": WeldFolders, "ksdd2_mask": KSDD2Mask,
+            "battery_unroll": BatteryUnroll}
 DEFAULT_CKPT = "labs/10-detection-train/artifacts/seed{seed}/best.pt"
 
 
@@ -111,8 +114,55 @@ def _pos_mask(ad, keys) -> np.ndarray:
 # ------------------------------------------------------------------ calibrate
 
 
+def _measure_params(cfg: dict) -> dict:
+    d = cfg.get("detector") or {}
+    return {"family": str(d.get("family", "weaker")),
+            "row_step": int(d.get("row_step", 16))}
+
+
+def calibrate_measure(cfg: dict, ad, out_dir: Path) -> int:
+    """measure 的「标定」是选检测器参数，不是选分数阈值。
+
+    没有正负样本可量化，所以候选来自参数扫描：三个最小误差 + 一个朴素定点。
+    落选的也要留在 doc 里——只留选中值，后来的人无法判断它赢得多难看。
+    """
+    params = _measure_params(cfg)
+    op_cfg = cfg["operating_point"]
+    split_name = op_cfg.get("chosen_on", "valid")
+    splits = ad.splits()
+    if split_name not in splits:
+        raise SystemExit(f"标定 split {split_name!r} 不在数据里，可选 {sorted(splits)}")
+    keys = splits[split_name]
+    domain = f"{cfg['domain']}/{split_name}"
+    data_sha = ad.manifest(hash_files=False)["sha"]
+
+    rows = measure_eval.sweep(ad, keys, op_cfg["prominences"],
+                              family=params["family"], row_step=params["row_step"])
+    cands = operating.from_measure_sweep(rows, domain=domain, data_sha=data_sha,
+                                         chosen_on=split_name)
+    op = operating.select(cands, op_cfg.get("rule", "min_turns_err_then_line_f1"))
+    d = operating.doc(domain=domain, data_sha=data_sha, chosen=op, cands=cands,
+                      baseline="fixed_prominence_0.02")
+    p = operating.save(op, out_dir / f"{cfg['domain']}.json")
+    operating.save_doc(d, operating.doc_path(p))
+
+    print(f"标定完成：{cfg['domain']} 检测参数 prominence={op.threshold:.4f}"
+          f"（规则 {op.rule}，family={params['family']}）→ {p}")
+    for r in rows:
+        flag = "选" if abs(r["prominence"] - op.threshold) < 1e-9 else "  "
+        print(f"  {flag} prominence={r['prominence']:.3f}  圈数差={r['turns_abs_err']:.2f}  "
+              f"间距误差={r['pitch_rel_err']*100:.1f}%  长度误差={r['length_rel_err']*100:.1f}%  "
+              f"线 F1={r['line_f1']:.3f}")
+    for row in d["comparison"]:
+        print(f"  {row['rule']:32} prominence={row['threshold']:.4f} 指标={row['metrics']}")
+    print(f" 候选集 {len(d['candidates'])} 条规则 → {operating.doc_path(p)}")
+    return 0
+
+
 def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
     ad, tax = build_adapter(cfg)
+    if cfg["task"] == "measure":
+        return calibrate_measure(cfg, ad, out_dir)
     model, blob = load_model(ckpt, cfg)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(torch.device(device))
@@ -169,6 +219,22 @@ def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
 # ------------------------------------------------------------------- evaluate
 
 
+def evaluate_measure(cfg: dict, ad, keys, *, split_name: str, data_sha: str,
+                     threshold: float) -> tuple[EvalResult, dict]:
+    """measure：没有模型，跑标定过的规则检测器，量圈数/间距/电极长度。"""
+    params = _measure_params(cfg)
+    domain = f"{cfg['domain']}/{split_name}"
+    collected = measure_eval.collect(ad, keys, prominence=threshold,
+                                     family=params["family"], row_step=params["row_step"])
+    r = measure_eval.summarize(collected, domain=domain, data_sha=data_sha,
+                               angle=f"prominence={threshold:.4f}",
+                               family=params["family"])
+    return r, {"turns_abs_err": r.metrics["turns_abs_err"],
+               "pitch_rel_err": r.metrics["pitch_rel_err"],
+               "length_rel_err": r.metrics["length_rel_err"],
+               "line_f1": r.metrics["line_f1"]}
+
+
 def evaluate_one(cfg: dict, ckpt: Path, ad, tax, keys, *, split_name: str,
                  data_sha: str, threshold: float, device: str) -> tuple[EvalResult, dict]:
     """One seed: load, infer, evaluate. Returns (EvalResult, measured metrics)."""
@@ -209,6 +275,11 @@ def cmd_eval_only(cfg: dict, seeds: list[int], out_dir: Path,
     op = operating.OperatingPoint(**doc["chosen"])
     criteria = acceptance.require_sources(cfg.get("acceptance") or {})
 
+    measure_mode = cfg["task"] == "measure"
+    if measure_mode and len(seeds) > 1:
+        # measure 是确定性的（规则检测器没有采样）：多种子跑出来的「方差」会是 0，
+        # 那不是稳定，是同一件事被做了几遍。所以显式拦下，而不是让报告显示 sd=0。
+        raise SystemExit("measure 任务不接受多种子：检测器是确定性的，sd 只会是 0")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     splits = ad.splits()
     test_split = "test" if "test" in splits else sorted(splits)[-1]
@@ -224,13 +295,17 @@ def cmd_eval_only(cfg: dict, seeds: list[int], out_dir: Path,
     per_seed: list[dict] = []
     results = []
     for seed in seeds:
-        ckpt = checkpoint_for(cfg, seed, ckpt_override)
-        if not ckpt.exists():
-            raise SystemExit(f"seed {seed}: checkpoint 不存在 {ckpt}")
-        r, measured = evaluate_one(cfg, ckpt, ad, tax, keys, split_name=test_split,
-                                   data_sha=manifest["sha"], threshold=op.threshold,
-                                   device=device)
-        run.add_artifact(f"checkpoint_seed{seed}", ckpt)
+        if measure_mode:
+            r, measured = evaluate_measure(cfg, ad, keys, split_name=test_split,
+                                           data_sha=manifest["sha"], threshold=op.threshold)
+        else:
+            ckpt = checkpoint_for(cfg, seed, ckpt_override)
+            if not ckpt.exists():
+                raise SystemExit(f"seed {seed}: checkpoint 不存在 {ckpt}")
+            r, measured = evaluate_one(cfg, ckpt, ad, tax, keys, split_name=test_split,
+                                       data_sha=manifest["sha"], threshold=op.threshold,
+                                       device=device)
+            run.add_artifact(f"checkpoint_seed{seed}", ckpt)
         run.add_result(r)
         results.append(r)
         per_seed.append({"seed": seed, **measured})
@@ -281,8 +356,10 @@ def main(argv: list[str] | None = None) -> int:
              else [int(s) for s in (cfg.get("seeds") or [0])])
 
     if a.calibrate:
-        # 标定用第一个 seed：阈值是「这个域」的属性，不是某一版权重的属性
-        return cmd_calibrate(cfg, checkpoint_for(cfg, seeds[0], a.ckpt), out_dir)
+        # 标定用第一个 seed：阈值是「这个域」的属性，不是某一版权重的属性。
+        # measure 没有权重，checkpoint_for 只用来占位，不读文件。
+        ckpt = Path("") if cfg["task"] == "measure" else checkpoint_for(cfg, seeds[0], a.ckpt)
+        return cmd_calibrate(cfg, ckpt, out_dir)
     return cmd_eval_only(cfg, seeds, out_dir, ckpt_override=a.ckpt, all_splits=a.all_splits)
 
 

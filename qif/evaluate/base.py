@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-TASKS = ("detection", "segmentation", "image_level")
+TASKS = ("detection", "segmentation", "image_level", "measure")
 
 
 @dataclass

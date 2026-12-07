@@ -1,0 +1,32 @@
+domain: battery
+adapter: battery_unroll
+root: data/raw/battery18650
+taxonomy: taxonomy/battery.yaml
+# 唯一的 measure 任务：不训练模型，跑一个标定过的规则检测器，量圈数、间距、电极长度
+task: measure
+splits: {train: train, valid: valid, test: test, additional_test: additional_test}
+# 无 checkpoint：measure 用的是规则检测器。这是有意的，不是还没接模型——
+# 轮胎 B 类（帘线角）在书里也是「先有测量程序与公差，再谈模型」。
+detector:
+  family: weaker          # 标签标的是铜箔，本次扫描里它是成对脊中较弱的一条
+  row_step: 16            # 每 16 行取一次剖面，1024 行 -> 64 个角度样本
+acceptance:
+  # 三个门槛都是判断值：文章自己的容差没有公开（其仓库对脚本返回 bot 墙），
+  # 所以这里不冒充「照抄原文」，而是把取值理由写清楚。
+  turns_abs_err:
+    direction: min
+    bar: 1.0
+    source: 判断值——圈数差 1 就是漏了一整圈，产线上等于电极长度差约 2 %；再宽就没有判别力了
+  pitch_rel_err:
+    direction: min
+    bar: 0.05
+    source: 判断值——标称像素尺寸本身有 1 % 不确定度，留 5 倍余量给检测误差
+  length_rel_err:
+    direction: min
+    bar: 0.05
+    source: 判断值——电极长度是交付给工艺的中间量，5 % 之外无法与工艺卡对话
+operating_point:
+  rule: min_turns_err_then_line_f1
+  chosen_on: valid
+  # 扫这四档：选中的那档要能和「固定 0.02」这个朴素选择比出来
+  prominences: [0.002, 0.005, 0.01, 0.02]

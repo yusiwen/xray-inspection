@@ -21,6 +21,7 @@ hiding something.
 | Operating point bound to (domain, data hash) | `operating.py` | Measured failure: AUC 0.870 with zero detections when a threshold travelled between objects. |
 | A calibration records its losers | `operating.py`, `evidence.py` | Measured failure: the rule that maximises validation Dice inside a budget **lost 0.049 Dice to a flat 0.50** across three seeds. One rule kept is a preference; two measured is a decision someone can audit. |
 | A bar carries its source | `acceptance.py` | A bar read off the run's own result is not a bar. `require_sources()` refuses acceptance criteria that do not say who decided them. |
+| A bar carries its direction | `acceptance.py` | Not every bar is a floor. Scoring `turns_abs_err 1.29 vs bar 1.0` as a pass because 1.29 > 1.0 is how a count error becomes a green build; `direction: min` exists for ceilings. |
 | Evidence bundle | `evidence.py` | The verdict is recomputed from criteria and measured, so a hand-edited `pass` is an error. |
 
 ## Run it
@@ -42,6 +43,38 @@ python -c "from qif.evidence import verify; verify('qif_runs/runs/<id>/run.json'
 
 `--eval-only` failing with `UncalibratedDomain` is the normal first run, not a
 bug. The message tells you the calibration command.
+
+## The three tasks, and the one that needed a third workpiece
+
+`detection`, `segmentation` and `image_level` came from the first two datasets.
+The fourth - `measure` - came from asking what the framework still could not
+answer: how many, how far apart, how long. That question needs a label with a
+physical scale, and the public tyre, weld and KSDD2 sets have none.
+
+`configs/battery.yaml` is that fourth domain: unrolled CT slices of 18650 cells,
+`task: measure`, no checkpoint at all. It is a rule-based gauge - find the anode
+copper collector in each angle row, fit the period, report turns, pitch and
+electrode length - and it is the first task here that is *refused* rather than
+tuned: `--eval-only --seeds 0,1,2` raises, because a deterministic detector's
+spread across seeds would be 0 and reporting that as "stable" would be a lie.
+
+Measured on the 160-slice test split, at the operating point calibrated on the 12
+validation slices (prominence 0.002, chosen from four candidates):
+
+| metric | bar | measured | verdict |
+|---|---|---|---|
+| turns_abs_err | 1.0 (ceiling) | 1.2875 | fail |
+| pitch_rel_err | 0.05 (ceiling) | 0.0074 | pass |
+| length_rel_err | 0.05 (ceiling) | 0.0345 | pass |
+
+The count fails and stays failing. Two things are worth reading twice:
+
+* The pitch is recovered to 0.7 %, which is inside the 1 % uncertainty of the
+  8.89 um/column scale itself - the measurement is as good as the calibration.
+* On the LFP cells the line-level F1 is about 0.01 while turns, pitch and length
+  are all close: the detector locked onto the *other* ridge of each winding pair,
+  so every position is off by half a period and every aggregate is right. A
+  summary metric alone would have hidden that; `per_class` exists because of it.
 
 ## Add a dataset in five steps
 

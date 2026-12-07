@@ -147,6 +147,49 @@ def from_detection_sweep(sweep: dict, *, domain: str, data_sha: str,
     return out
 
 
+def from_measure_sweep(sweep: list[dict], *, domain: str, data_sha: str,
+                       chosen_on: str = "valid",
+                       baseline: float = 0.02) -> list[OperatingPoint]:
+    """Measure candidates come from a detector-parameter sweep, not from scores.
+
+    A measure item has no positives and negatives to take a quantile of: the
+    quantity is a count or a length, and the detector has one knob. So the
+    candidates are "the parameter that minimises each error" plus the flat choice
+    a person would make without calibrating anything - the same shape as the
+    detection sweep, including the baseline, because P2 measured that a smart
+    rule can lose to a flat one.
+
+    Metrics are kept as-is in `metrics_at_op` so a report can show what the
+    rejected rules would have scored.
+    """
+    if not sweep:
+        raise UncalibratedDomain("empty sweep: no detector parameter can be calibrated from it")
+
+    def best_of(key: str, rule: str) -> OperatingPoint:
+        row = min(sweep, key=lambda r: (r[key], -r["line_f1"]))
+        return OperatingPoint(
+            domain=domain, data_sha=data_sha, threshold=round(float(row["prominence"]), 5),
+            budget=0.0, chosen_on=chosen_on, rule=rule,
+            metrics_at_op={"turns_abs_err": round(row["turns_abs_err"], 4),
+                           "pitch_rel_err": round(row["pitch_rel_err"], 4),
+                           "length_rel_err": round(row["length_rel_err"], 4),
+                           "line_f1": round(row["line_f1"], 4)})
+
+    out = [
+        best_of("turns_abs_err", "min_turns_err_then_line_f1"),
+        best_of("pitch_rel_err", "min_pitch_err"),
+        best_of("length_rel_err", "min_length_err"),
+        OperatingPoint(
+            domain=domain, data_sha=data_sha,
+            threshold=round(float(min(sweep, key=lambda r: abs(r["prominence"] - baseline))["prominence"]), 5),
+            budget=0.0, chosen_on="fixed", rule=f"fixed_prominence_{baseline:g}",
+            metrics_at_op={k: round(float(min(sweep, key=lambda r: abs(r["prominence"] - baseline))[k]), 4)
+                           for k in ("turns_abs_err", "pitch_rel_err", "length_rel_err", "line_f1")},
+            notes="不标定、直接取 0.02 的朴素选择，用于与上述规则对比"),
+    ]
+    return out
+
+
 def budget_of(cands: list[OperatingPoint]) -> float:
     """The first candidate's budget, for scripts that need one number."""
     return cands[0].budget if cands else 0.0
