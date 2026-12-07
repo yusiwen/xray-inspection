@@ -1,5 +1,9 @@
 # xray-inspection
 
+[![Publish the book](https://github.com/yusiwen/xray-inspection/actions/workflows/pages.yml/badge.svg)](https://github.com/yusiwen/xray-inspection/actions/workflows/pages.yml)
+
+**线上阅读：<https://yusiwen.cn/xray-inspection/>**（每次 push 到 `master` 自动构建并发布到 GitHub Pages）
+
 用轮胎 X 光这一个工件，讲清工业质检系统从零到上线的全过程；再把讲清的方法固化成一套能接第二个工件的代码。
 
 这个仓库交付两件产物，它们共用一份契约：
@@ -62,6 +66,8 @@ bash scripts/verify.sh --with-qif   # 追加框架回归，约 4 分钟（需要
 | `mdbook build` | 书还能不能构建成静态站点 |
 | `pytest qif/tests` | 框架从 checkpoint 复算书里已发布的数字（`--with-qif` 时才跑） |
 
+CI 跑的是同一份 `verify.sh`（`.github/workflows/pages.yml`）：门禁、结构、Lab、构建，通过后把 `book/` 发布到 Pages。CI 里没有 GPU，也没有装 torch，所以两个需要 torch 的 Lab 会打印 `[SKIP]` 并在摘要里被点名——**跳过的 Lab 不算通过**，这是那行日志存在的理由。
+
 **这些数字没有一个是手写的。** 章节数、字数、Lab 数来自 `scripts/probe.py`；进度页由 `--progress` 生成，手改会被下一次生成覆盖。正文里每个外部数字都要在 `facts/` 里先登记再引用，门禁会检查它是否还在页面上、复核日期是否已过。
 
 ## 许可
@@ -79,9 +85,9 @@ bash scripts/verify.sh --with-qif   # 追加框架回归，约 4 分钟（需要
 
 三层，别混着看：
 
-- **机器证明过的**：结构、引用双向解析、代码全部退出码 0、构建通过、框架复算的八个数字逐位一致。
+- **机器证明过的**：结构、引用双向解析、构建通过、CI 每次 push 跑同一份 `verify.sh`；框架复算的八个已发布数字逐位一致（`--with-qif`，需要 GPU 与数据，只在作者机器上跑）；CI 里 13 个 Lab 退出码 0，两个需要 torch 的具名跳过。
 - **只是内部自洽**：14 个 Lab 的精度数字来自合成图——图像由章节推导的同一套机制生成，证明公式与代码自洽，不证明真实 X 光图上可行。
-- **没人做过的**：没有第三方审阅；没有在任何真实产线上跑过；**没有 CI**——仓库刚公开，还没有 workflow，`verify.sh` 只在作者机器上通过过，本地通过不等于 CI 通过。
+- **没人做过的**：没有第三方审阅；没有在任何真实产线上跑过；框架的回归门禁不在 CI 里（`verify.sh --with-qif` 需要 GPU 与 2.7 GB 数据），它的绿灯只来自作者机器。
 
 真实数据上跑过的是 Lab 10 与 Lab 11：1905 张公开轮胎 X 光片训练检测器（mAP@0.5 0.3034 ± 0.0100，三个种子），KSDD2 上训练分割（Dice 0.5854 ± 0.065）。数字偏低，照实写了，因为「够训，不够用」本身就是这本书要教的结论之一。
 

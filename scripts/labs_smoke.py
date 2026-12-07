@@ -14,8 +14,13 @@ The venv is invoked with PYTHONPATH stripped: on this host PYTHONPATH points at
 another interpreter's site-packages, which shadows the venv's numpy and makes
 every import fail with a mismatch that looks like a broken install.
 
+A lab whose source imports torch runs only where torch is installed. Without it
+the lab is reported as [SKIP] and named in the summary, never as a pass: CI has no
+600 MB wheel and no GPU, and "14 ran, 2 skipped for lack of torch" is a true
+sentence where "16 passed" would not be.
+
 Usage:  python3 scripts/labs_smoke.py [--quiet] [--only N]
-Exit:   0 all pass, 1 any failure or missing lab
+Exit:   0 all pass (skips allowed), 1 any failure or missing lab
 """
 
 from __future__ import annotations
@@ -115,6 +120,24 @@ def python() -> str:
     return str(venv) if venv.exists() else sys.executable
 
 
+def needs_torch(script: Path) -> bool:
+    """A lab directory is one program split across files: lab10_eval imports eval,
+    which imports torch, even though the entry script never names it. Scan the
+    whole directory rather than the entry file."""
+    for f in script.parent.rglob("*.py"):
+        if "import torch" in f.read_text(encoding="utf-8", errors="ignore"):
+            return True
+    return False
+
+
+def torch_available() -> bool:
+    """Ask the interpreter that will run the labs, not this one: the answer must
+    describe the environment the scripts get, and locally that is the venv."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    r = subprocess.run([python(), "-c", "import torch"], env=env, capture_output=True, text=True)
+    return r.returncode == 0
+
+
 def run_one(script: Path) -> tuple[int, str, float]:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     # Each lab picks its own no-data mode; the smoke runner only needs to know
@@ -145,10 +168,22 @@ def main(argv: list[str]) -> int:
     if only:
         labs = [l for l in labs if l[0].startswith(only)]
 
+    has_torch = torch_available()
     failures = []
+    skipped = []
     rows = []
     for name, script in labs:
+        if not has_torch and needs_torch(script):
+            rows.append((name, -1, "needs torch, not installed", 0.0))
+            skipped.append(name)
+            continue
         code, tail, secs = run_one(script)
+        # A script can reach torch through a sibling module, so the source scan
+        # above is a hint, not proof; the import error is proof.
+        if code != 0 and not has_torch and "No module named 'torch'" in tail:
+            rows.append((name, -1, "needs torch, not installed", secs))
+            skipped.append(name)
+            continue
         rows.append((name, code, tail, secs))
         if code != 0:
             failures.append(name)
@@ -156,9 +191,19 @@ def main(argv: list[str]) -> int:
     if not quiet:
         width = max((len(r[0]) for r in rows), default=10)
         for name, code, tail, secs in rows:
-            mark = "ok  " if code == 0 else f"FAIL({code})"
+            if code == -1:
+                mark = "SKIP"
+            else:
+                mark = "ok  " if code == 0 else f"FAIL({code})"
             print(f"{name:<{width}}  {mark:9} {secs:5.1f}s  {tail}")
-        print(f"\n{len(labs) - len(failures)}/{len(labs)} scripts passed")
+        ran = len(labs) - len(skipped)
+        print(f"\n{ran - len(failures)}/{ran} scripts passed"
+              + (f", {len(skipped)} skipped (no torch): " + ", ".join(skipped) if skipped else ""))
+    elif skipped:
+        # Quiet mode still names what it did not run: verify.sh calls this with
+        # --quiet, and a CI log that says only "ok" would hide the gap.
+        print(f"labs: {len(labs) - len(skipped)} ran, {len(skipped)} skipped (no torch): "
+              + ", ".join(skipped))
 
     if not quiet:
         print(f"code sync: {len(LAB_CHAPTER) - len(synced)}/{len(LAB_CHAPTER)} labs match their chapter")

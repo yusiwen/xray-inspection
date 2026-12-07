@@ -1,0 +1,70 @@
+name: Publish the book
+
+# Builds the site with the toolchain pinned in flake.nix, runs the same
+# scripts/verify.sh a human runs locally, and publishes to GitHub Pages.
+#
+# Where it appears: this is a project site, so it lands at
+# https://yusiwen.github.io/xray-inspection/ . Nothing here writes a CNAME file,
+# and it must not: a CNAME in this repository would claim the account's domain for
+# this project. (For a dedicated subdomain, set `cname` in book.toml and add the
+# DNS record instead.)
+#
+# The gate and the build are one step on purpose. A site published from a tree the
+# gate would reject is a page that contradicts its own repository, and the
+# bibliographic numbers on it - chapter count, measured length, lab count - are
+# derived by scripts/probe.py, which the gate runs.
+#
+# One-time setup in the repository: Settings -> Pages -> Source: GitHub Actions.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deployments race; do not cancel one that is already publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      # verify.sh is the repository's only gate: rule self-test, quality gate,
+      # structure and counts, every lab (the two torch labs print [SKIP] here and
+      # are named in the summary - no GPU, and a 600 MB wheel is not worth it for
+      # a build job), then mdbook build into book/.
+      - name: Verify and build
+        run: nix develop --command bash scripts/verify.sh
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: book
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

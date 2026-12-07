@@ -27,13 +27,23 @@
             pkgs.mdbook
             pkgs.git
             pkgs.ripgrep
-            pkgs.python3
+            # The gate needs only the standard library; the labs need four packages.
+            # A bare `pkgs.python3` is how `nix develop --command bash scripts/verify.sh`
+            # came to fail with `No module named 'cv2'` while the same script passed in
+            # the project venv - the shell a human and CI share has to be able to run
+            # every step of the gate, or the gate only means something on one machine.
+            (pkgs.python3.withPackages (ps: [
+              ps.numpy
+              ps.opencv4
+              ps.pillow
+              ps.scikit-image
+            ]))
           ];
 
           shellHook = ''
             echo "dev shell - mdbook $(mdbook --version | sed 's/^mdbook v//') ($(uname -m) $(uname -s))"
             echo "  mdbook serve --open     # live preview at http://localhost:3000"
-            echo "  mdbook build            # writes the site to book/"
+            echo "  bash scripts/verify.sh  # the whole gate, and the job CI runs"
             echo "  python3 scripts/probe.py  # counts and structural checks"
           '';
         };
