@@ -29,8 +29,10 @@ from qif.adapters.tire_yolo import TireYolo
 from qif.adapters.weld_folders import WeldFolders
 from qif.evaluate import detection as det_eval
 from qif.evaluate import image_level as img_eval
+from qif.evaluate import segmentation as seg_eval
 from qif.infer import ground_truth, infer_positive_scores, predict
 from qif.models.centernet_lite import CenterNetLite
+from qif.models.unet import UNet
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTERS = {"tire_yolo": TireYolo, "weld_folders": WeldFolders, "ksdd2_mask": KSDD2Mask}
@@ -57,9 +59,19 @@ def build_adapter(cfg: dict, drop_unlabelled: bool = True):
 
 def load_model(ckpt: str | Path, cfg: dict):
     blob = torch.load(ckpt, map_location="cpu")
+    if cfg["task"] == "segmentation":
+        # labs/11 存的是裸 state_dict（没有元信息包一层），与检测那边的格式不同
+        if not isinstance(blob, dict) or "e1.0.weight" not in blob:
+            raise SystemExit(f"{ckpt}: 不是分割权重（缺 e1.0.weight）")
+        model = UNet(base=16, in_ch=3)
+        model.load_state_dict(blob)
+        # runner 只做评估；这一步漏了会让 BatchNorm 用 batch 统计量并改写 running stats，
+        # 概率图整体漂移。labs 里踩过一次（第 20 章复盘），segmentation.collect_probs
+        # 现在有断言兜着，但正确做法是在这里就 eval()。
+        return model.eval(), {"num_classes": 1, "size": 256, "seed": 0}
     model = CenterNetLite(num_classes=blob["num_classes"], width=blob["width"])
     model.load_state_dict(blob["model"])
-    return model, blob
+    return model.eval(), blob
 
 
 def _scores_by_split(model, cfg, ad, tax, keys_by_split, device):
@@ -75,18 +87,38 @@ def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
     ad, tax = build_adapter(cfg)
     model, _ = load_model(ckpt, cfg)
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(torch.device(device))
     split_name = cfg["operating_point"].get("chosen_on", "valid")
     splits = ad.splits()
     if split_name not in splits:
         raise SystemExit(f"标定 split {split_name!r} 不在数据里，可选 {sorted(splits)}")
 
     keys = splits[split_name]
+
+    if cfg["task"] == "segmentation":
+        items = seg_eval.load_items(ad, keys)
+        probs = seg_eval.collect_probs(model, items, device)
+        pick = seg_eval.choose_threshold(probs, items,
+                                         budget=cfg["operating_point"]["budget"])
+        op = operating.OperatingPoint(
+            domain=f"{cfg['domain']}/{split_name}",
+            data_sha=ad.manifest(hash_files=False)["sha"],
+            threshold=float(pick["thr"]), budget=cfg["operating_point"]["budget"],
+            chosen_on=split_name,
+            rule="max_dice_within_budget",
+            metrics_at_op={"thr_lowest_variant": float(pick["thr_lowest"])})
+        p = operating.save(op, out_dir / f"{cfg['domain']}.json")
+        print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.2f}（过杀预算 "
+              f"{op.budget:.0%}）→ {p}")
+        print(f"  对照规则（预算内最低阈值）：{pick['thr_lowest']:.2f}")
+        return 0
+
     scores = _scores_by_split(model, cfg, ad, tax, {split_name: keys}, device)[split_name]
     if ad.kind == "image_level":
         pos_mask = np.array([not ad.sample(k).is_negative for k in keys])
     elif ad.kind == "mask":
         pos_mask = np.array([ad.is_defective(k) for k in keys])
-    else:
+    else:  # boxes
         raise SystemExit("框任务的标定需要检测器输出，P1 尚未接（见 PLAN-QIF §7）")
 
     cands = operating.candidates(scores[~pos_mask], scores[pos_mask],
@@ -110,6 +142,7 @@ def cmd_eval_only(cfg: dict, ckpt: Path, out_dir: Path, all_splits: bool = False
 
     model, blob = load_model(ckpt, cfg)
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(torch.device(device))
     size = cfg.get("input", {}).get("size", 480)
 
     run = evidence.Run(config_path=ROOT / "configs" / f"{cfg['domain']}.yaml",
@@ -126,7 +159,13 @@ def cmd_eval_only(cfg: dict, ckpt: Path, out_dir: Path, all_splits: bool = False
     else:
         keys = splits[test_split]
 
-    if cfg["task"] == "detection":
+    if cfg["task"] == "segmentation":
+        items = seg_eval.load_items(ad, keys)
+        probs = seg_eval.collect_probs(model, items, device)
+        r = seg_eval.evaluate_probs(probs, items, domain=f"{cfg['domain']}/{test_split}",
+                                    data_sha=manifest["sha"], thr=op.threshold)
+        measured = {"dice": r.metrics["dice"]}
+    elif cfg["task"] == "detection":
         class_ids = {name: idx for idx, name in tax.id_map.items()}
         preds = predict(model, ad, keys, size=size, device=device)
         gts = ground_truth(ad, keys, size, class_ids)

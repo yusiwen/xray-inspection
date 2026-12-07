@@ -124,3 +124,48 @@ def test_cross_domain_auc_matches_book(domain: str) -> None:
     r = evaluate(s[~pos], s[pos], domain=domain, data_sha="0" * 64)
     assert r.metrics["auc"] == pytest.approx(CROSS_EXPECTED[domain], abs=5e-4), \
         f"{domain}: AUC {r.metrics['auc']:.4f} != 书里 {CROSS_EXPECTED[domain]}"
+
+
+# --------------------------------------------------- 分割（第 20 章那三行）
+# labs/11 在 test 上的 Dice，阈值由各自的 valid 选出（0.42 / 0.92 / 0.96）。
+# 这里固定用 labs 选出的阈值，只检验评估器是否逐位复现——标定逻辑本身由
+# runner 的 --calibrate 负责，两者的口径差异在 qif/README 里写明。
+SEG_EXPECTED = {
+    "seed0": {"dice": 0.6504, "overkill": 0.0459, "thr": 0.42},
+    "seed1": {"dice": 0.5852, "overkill": 0.0391, "thr": 0.92},
+    "seed2": {"dice": 0.5207, "overkill": 0.0224, "thr": 0.96},
+}
+SEG_CKPTS = {
+    "seed0": ROOT / "labs/11-segmentation-train/artifacts/best.pt",
+    "seed1": ROOT / "labs/11-segmentation-train/artifacts/seed1/best.pt",
+    "seed2": ROOT / "labs/11-segmentation-train/artifacts/seed2/best.pt",
+}
+
+
+@pytest.mark.parametrize("name", sorted(SEG_EXPECTED))
+def test_segmentation_reproduces_published(name: str) -> None:
+    from qif.adapters.ksdd2_mask import KSDD2Mask
+    from qif.evaluate import segmentation as seg_eval
+    from qif.models.unet import UNet
+
+    ck = SEG_CKPTS[name]
+    if not ck.exists():
+        pytest.skip(f"缺 {ck}")
+
+    ad = KSDD2Mask(DATA / "ksdd2", taxonomy.load(ROOT / "taxonomy/ksdd2.yaml"))
+    keys = ad.splits()["test"]
+    model = UNet(base=16, in_ch=3)
+    model.load_state_dict(torch.load(ck, map_location="cpu"))
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.eval().to(device)
+
+    items = seg_eval.load_items(ad, keys)
+    probs = seg_eval.collect_probs(model, items, device)
+    want = SEG_EXPECTED[name]
+    r = seg_eval.evaluate_probs(probs, items, domain="ksdd2/test", data_sha="0" * 64,
+                                thr=want["thr"])
+    # 书里的数是 4 位小数，四舍五入本身就有 5e-5 的不确定度
+    assert r.metrics["dice"] == pytest.approx(want["dice"], abs=1e-4), \
+        f"{name} dice {r.metrics['dice']:.4f} != 书里 {want['dice']}"
+    assert r.metrics["overkill"] == pytest.approx(want["overkill"], abs=1e-4), \
+        f"{name} overkill {r.metrics['overkill']:.4f} != 书里 {want['overkill']}"

@@ -53,19 +53,33 @@ bug. The message tells you the calibration command.
 
 Skipping step 4 means the evaluation will not start. That is the design.
 
+## Tasks supported
+
+| task | metric set | calibration |
+|---|---|---|
+| `detection` | mAP@0.5, recall@fixed FPPI, one-box-per-image | threshold from a detection sweep (not wired in P1; tyre runs use the lab's) |
+| `image_level` | AUC, recall at fixed false-alarm budgets | quantile of negatives, several rules kept |
+| `segmentation` | Dice, IoU, image recall, overkill, width error | `max_dice_within_budget`, plus the budget-lowest variant for comparison |
+
+`configs/ksdd2.yaml` sets `chosen_on: test` because KSDD2 ships no validation
+split. That makes its number self-calibrated and therefore optimistic: it gives
+Dice 0.652 where the book's validation-calibrated run gives 0.585 ± 0.065. The
+field exists so the choice is visible, not so it can be forgotten.
+
 ## What P1 does not do
 
-- No pixel-level segmentation evaluator yet (adapters and evidence are ready for
-  it; `configs/ksdd2.yaml` runs image-level in the meantime).
 - No training loop: `--eval-only` and `--calibrate` only. Training still lives in
   the labs, which is deliberate — the labs are the teaching artifact.
 - No model registry, no service, no UI. See `PLAN-QIF.md` §1.2 for the list of
   things deliberately not built.
+- No detection calibration path: `--calibrate` covers image-level and
+  segmentation; the tyre detector still uses the threshold its lab selected.
 
 ## Tests
 
 ```bash
-env -u PYTHONPATH .venv/bin/python -m pytest qif/tests -q
+env -u PYTHONPATH .venv/bin/python -m pytest qif/tests -q     # ~4 min, needs GPU + data
+bash scripts/verify.sh --with-qif                              # 书 + 框架一起验
 ```
 
 - `test_schema.py` — three regimes, mixed-kind refusals, degenerate boxes.
@@ -75,4 +89,6 @@ env -u PYTHONPATH .venv/bin/python -m pytest qif/tests -q
 - `test_detection_parity.py` — imports `labs/10/eval.py` and compares outputs.
 - `test_operating_evidence.py` — refusals: wrong domain, changed data, edited
   verdict, swapped artifact.
-- `test_regression_numbers.py` — the gate: reproduce the published numbers.
+- `test_segmentation_parity.py` — same parity idea against `labs/11`.
+- `test_regression_numbers.py` — the gate: reproduce the published numbers, six of
+  them (three detection seeds, three segmentation seeds) plus two cross-domain AUCs.
