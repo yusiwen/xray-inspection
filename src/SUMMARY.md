@@ -67,3 +67,4 @@
 - [附录 F · 失败模式案例集](appendix/failures.md)
 - [附录 G · 书写进度](appendix/progress.md)
 - [附录 H · 质量门禁](appendix/gate.md)
+- [附录 I · 把 Lab 变成生产线骨架：契约、证据包与回归门禁](appendix/framework.md)
