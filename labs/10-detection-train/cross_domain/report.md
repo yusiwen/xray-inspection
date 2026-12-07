@@ -69,5 +69,9 @@ python3 cross_domain/score_cross.py --ckpt artifacts/best.pt \
 | 只 /255（错） | 0.870 | 0.792 |
 | `(x-0.5)/0.25`（与训练一致） | 0.824 | 0.573 |
 
+权重均为 `labs/10-detection-train/artifacts/best.pt`（test mAP 0.3081，即书里引的那一次）。
+换成重跑得到的 `artifacts/seed0/best.pt`（test mAP 0.3004），同一预处理下焊缝 AUC 是 **0.8487**——
+跨域判别同样带种子噪声，幅度 0.025，比书里讨论的阈值效应（0.011 Dice）还大。跨域数字因此必须和权重一起报。
+
 漏归一化时分数整体被压低（缺陷 p50 0.029 vs 正确时 0.176），排序反而在高分段被抹平，
 AUC 被抬高。**换域实验里任何与训练不一致的预处理，都会被当成「域差」报出来。**
