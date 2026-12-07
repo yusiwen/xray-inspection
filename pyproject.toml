@@ -1,6 +1,7 @@
 [project]
 name = "xray-inspection"
 version = "0.1.0"
+license = {text = "Apache-2.0"}
 description = "《轮胎 X 光缺陷检测：从零到上线》配套：16 个 Lab（labs/）与通用质检框架 qif（qif/）"
 requires-python = ">=3.10"
 dependencies = [
