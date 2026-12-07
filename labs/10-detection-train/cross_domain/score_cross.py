@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from model import CenterNetLite  # noqa: E402
 
 SIZE = 480
+MEAN, STD = 0.5, 0.25   # 与 labs/10 dataset.py 的训练预处理一致
 TYRE_THR = 0.50805  # the operating point chosen on tyre valid, see report/report.md
 # RIAWELC ships Italian folder names: NoDifetto / Difetto1 / Difetto2 / Difetto4.
 # Order matters: nodifetto must be tested before difetto, and the regex below
@@ -116,9 +117,12 @@ def scores(model, paths: list[Path], device: str, batch: int = 16) -> np.ndarray
     out = []
     for i in range(0, len(paths), batch):
         chunk = paths[i:i + batch]
+        # 训练用的是 (x - 0.5) / 0.25，这里必须一致。第一版漏了这一步，
+        # 于是「跨域」同时包含了两次改动（换工件 + 换预处理），AUC 被抬到 0.870，
+        # 而正确值是 0.849。同一权重同一批图，只差这一行归一化。
         arr = np.stack([
-            np.asarray(Image.open(p).convert("RGB").resize((SIZE, SIZE), Image.Resampling.BILINEAR),
-                       dtype=np.float32) / 255.0
+            (np.asarray(Image.open(p).convert("RGB").resize((SIZE, SIZE), Image.Resampling.BILINEAR),
+                        dtype=np.float32) / 255.0 - 0.5) / 0.25
             for p in chunk
         ])
         x = torch.from_numpy(arr).permute(0, 3, 1, 2).to(device)

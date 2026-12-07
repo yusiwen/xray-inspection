@@ -87,3 +87,40 @@ def _thr_from_labs(seed: int) -> float:
 
     d = json.loads((LAB10 / "report" / f"seed{seed}.json").read_text(encoding="utf-8"))
     return float(d["eval"]["valid"]["thr"]["threshold"])
+
+
+# ------------------------------------------------------- 跨域判别（第 23 章那三行）
+# 用的是书里那次的权重 labs/10/artifacts/best.pt（valid mAP 0.323 → test 0.3081），
+# 不是 seed0/。预处理必须与训练一致 —— 初版在这里漏了归一化，报出 0.870 / 0.792。
+CROSS_EXPECTED = {"weld": 0.824, "ksdd2": 0.573}
+
+
+@pytest.mark.parametrize("domain", sorted(CROSS_EXPECTED))
+def test_cross_domain_auc_matches_book(domain: str) -> None:
+    ck = LAB10 / "artifacts" / "best.pt"
+    if not ck.exists():
+        pytest.skip("缺书里那次的权重")
+
+    from qif.adapters.ksdd2_mask import KSDD2Mask
+    from qif.adapters.weld_folders import WeldFolders
+    from qif.evaluate.image_level import evaluate
+    from qif.infer import infer_positive_scores
+
+    blob = torch.load(ck, map_location="cpu")
+    model = CenterNetLite(num_classes=blob["num_classes"], width=blob["width"])
+    model.load_state_dict(blob["model"])
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if domain == "weld":
+        ad = WeldFolders(DATA / "riawelc", taxonomy.load(ROOT / "taxonomy/weld.yaml"))
+        keys = [k for ks in ad.splits().values() for k in ks]
+        pos = np.array([not ad.sample(k).is_negative for k in keys])
+    else:
+        ad = KSDD2Mask(DATA / "ksdd2", taxonomy.load(ROOT / "taxonomy/ksdd2.yaml"))
+        keys = ad.splits()["test"]
+        pos = np.array([ad.is_defective(k) for k in keys])
+
+    s = infer_positive_scores(model, ad, keys, size=blob["size"], device=device, batch_size=64)
+    r = evaluate(s[~pos], s[pos], domain=domain, data_sha="0" * 64)
+    assert r.metrics["auc"] == pytest.approx(CROSS_EXPECTED[domain], abs=5e-4), \
+        f"{domain}: AUC {r.metrics['auc']:.4f} != 书里 {CROSS_EXPECTED[domain]}"
