@@ -1,0 +1,12 @@
+# 焊缝 X 光（RIAWELC）：同一套三种类型，换成焊缝的检查项。
+# 注意 label_granularity: image —— 它是「找东西」的意图，但公开数据只给到图像级。
+# 这条正是 type 与 granularity 必须分开的原因。
+domain: weld
+items:
+  weld_discontinuity:
+    type: box
+    label_granularity: image
+    classes: [difetto1, difetto2, difetto4]
+    metrics: [auc, recall@5pct_overkill]
+    note: 目录名就是 Difetto1/2/4；与论文里 LP/PO/CR 的对应关系公开材料未给出，未做映射，不猜
+id_map: {}

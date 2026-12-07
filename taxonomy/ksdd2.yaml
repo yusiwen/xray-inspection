@@ -1,0 +1,10 @@
+# KolektorSDD2：表面缺陷，像素级 mask。
+domain: ksdd2
+items:
+  surface_defect:
+    type: box
+    label_granularity: pixel
+    classes: [surface_defect]
+    metrics: [dice, iou, overkill]
+    note: 单类；mask 全零即合格
+id_map: {}

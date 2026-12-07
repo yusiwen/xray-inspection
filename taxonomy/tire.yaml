@@ -1,0 +1,22 @@
+# 轮胎 X 光：书里 A/B/C 三类检查项的实例化。
+# classes 用数据集的原始类名；id_map 是 YOLO txt 里整数 id 的唯一权威映射，
+# 改这里就等于改数据字典，不要在训练脚本里另抄一份。
+domain: tire
+items:
+  foreign_material:                       # A 类：找东西
+    type: box
+    classes: [open, cords_defects, impurity, belt_cuobian]
+    metrics: [map50, recall@0.5fppi, top1]
+    note: 数据集 4 类，每图 1 个框；类 0 在原始标注里写作 2#-open，这里统一简写 open
+  cord_geometry:                          # B 类：量尺寸
+    type: measure
+    classes: [cord_angle]
+    metrics: [abs_error_deg]
+    label_granularity: instance
+    note: 本项目尚未在公开数据上验证，列出以保留检查项位；量尺寸任务没有框标签
+  layer_structure:                        # C 类：判结构
+    type: structure
+    classes: [missing_layer]
+    metrics: [img_recall, overkill]
+    note: 公开数据无此类样本，条目存在只为了让 A/B/C 三类模型在配置里齐全
+id_map: {0: open, 1: cords_defects, 2: impurity, 3: belt_cuobian}
