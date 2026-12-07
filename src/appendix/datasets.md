@@ -20,6 +20,7 @@
 |---|---|---|---|---|---|
 | GDXray（GRIMA，PUC Chile；**2026-12-06 实测各下载链接均已失效**） | 五组：铸件、焊缝、行李、自然物、装置；铸件 2727 张带 bbox，焊缝 88 张带 mask | 共 19407 张（另有 21100+ 的 GDXray+ 版本），约 3.5 GB | **仅研究与教育用途，禁止再分发与商用** | 最适合 POC：同模态、缺陷稀疏、汽车零件。但**用它的权重不能交付给商业客户** | {R3}{R4} |
 | RIAWELC（焊缝 X 光，GitHub） | 焊缝射线图，4 类：LP（lack of penetration）、PO（porosity）、CR（cracks）、ND（无缺陷）；**只有图像级标签，没有框** | 24407 张 224×224 PNG | 作者声明 freely released（需引两篇论文） | 本书用它做「换工件」的跨域对照：同模态（X 光）、不同对象（焊缝），且有 ND 类可量误报 | {R14} |
+| Unrolled X-ray CT slices of 18650 cells（figshare 35049457，v1，2026-11-30） | 18650 电芯横截面 CT，反解到极坐标展开：行是角度（1024 行覆盖 360 度）、列是半径（列 0 为电芯中心，标称 8.89 µm 每列，README 给出按切片 8.83–8.98）；标签是逐像素的线，标在每条绕组的负极铜集流体上；四种电芯 LFP-A / LFP-B / NMC / NCA | 375 张切片 / 68 只电芯（48 / 12 / 160 / 155），1024×1024 8 bit，六个文件 140.8 MB，sha256 实测全对 | CC BY 4.0（README 写明；figshare 记录的 license 字段为空） | 本书用它做第三个工件，也是框架里唯一带物理标度的数据：可以量圈数、间距、电极长度 | {R15} |
 | GDXray Welds 的圆环比对子集（W0003） | ISO 17636-1 A 级拍的焊缝胶片数字化 | 67 张 | 随 GDXray | 适合验证极稀疏缺陷的漏检分析 | {R4} |
 
 许可原话值得记一遍：research and educational purposes only, redistribution and commercial use are prohibited（引用，{R3}）。它约束的不只是数据本身，还包括拿它训出来的权重。
