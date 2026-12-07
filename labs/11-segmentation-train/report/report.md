@@ -200,7 +200,7 @@ KSDD2 的页面和包里都不给像素尺寸，所以这里**没有**标定值�
 ## 8 复现
 
 ```bash
-cd /home/yusiwen/git/xray-inspection
+cd <仓库根>  # 本书配套仓库
 # 1) 自检：合成张量，前向+反向 1 step，断言损失有限、梯度非零、宽度函数对 20x6 矩形读 6.0
 env -u PYTHONPATH .venv/bin/python labs/11-segmentation-train/lab11_unet.py --selftest
 # 2) 烟测：40 张、20 step，确认数据管道通（约 20 s）
