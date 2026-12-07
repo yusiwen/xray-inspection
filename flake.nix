@@ -1,5 +1,5 @@
 {
-  description = "xray-inspection - 轮胎 X 光质检教程与通用框架（xray inspection book + qif）, built with mdBook";
+  description = "xray-inspection - X 光缺陷检测教程与通用框架（instances: tyre, weld）, built with mdBook";
 
   inputs = {
     # nixos-unstable is required for mdBook >= 0.5: its book.toml uses
