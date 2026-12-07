@@ -1,0 +1,127 @@
+{
+ "schema": "qif/operating@2",
+ "domain": "tire/valid",
+ "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+ "baseline": "fixed_0.5",
+ "chosen": {
+  "domain": "tire/valid",
+  "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+  "threshold": 0.49291,
+  "budget": 0.5,
+  "chosen_on": "valid",
+  "rule": "max_recall_within_budget@0.5FPPI",
+  "metrics_at_op": {
+   "recall": 0.084,
+   "fppi": 0.2513
+  },
+  "notes": ""
+ },
+ "candidates": [
+  {
+   "domain": "tire/valid",
+   "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+   "threshold": 0.66913,
+   "budget": 0.25,
+   "chosen_on": "valid",
+   "rule": "max_recall_within_budget@0.25FPPI",
+   "metrics_at_op": {
+    "recall": 0.0,
+    "fppi": 0.0026
+   },
+   "notes": ""
+  },
+  {
+   "domain": "tire/valid",
+   "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+   "threshold": 0.49291,
+   "budget": 0.5,
+   "chosen_on": "valid",
+   "rule": "max_recall_within_budget@0.5FPPI",
+   "metrics_at_op": {
+    "recall": 0.084,
+    "fppi": 0.2513
+   },
+   "notes": ""
+  },
+  {
+   "domain": "tire/valid",
+   "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+   "threshold": 0.26705,
+   "budget": 1.0,
+   "chosen_on": "valid",
+   "rule": "max_recall_within_budget@1.0FPPI",
+   "metrics_at_op": {
+    "recall": 0.2152,
+    "fppi": 0.7906
+   },
+   "notes": ""
+  },
+  {
+   "domain": "tire/valid",
+   "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+   "threshold": 0.49291,
+   "budget": 0.25,
+   "chosen_on": "fixed",
+   "rule": "fixed_0.5",
+   "metrics_at_op": {
+    "recall": 0.08399,
+    "fppi": 0.25131
+   },
+   "notes": "最接近 0.5 的扫描点（0.4929），用于与预算内最大化对比"
+  }
+ ],
+ "comparison": [
+  {
+   "rule": "max_recall_within_budget@0.25FPPI",
+   "threshold": 0.66913,
+   "metrics": {
+    "recall": 0.0,
+    "fppi": 0.0026
+   },
+   "delta_vs_baseline": {
+    "recall": -0.084,
+    "fppi": -0.2487
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "max_recall_within_budget@0.5FPPI",
+   "threshold": 0.49291,
+   "metrics": {
+    "recall": 0.084,
+    "fppi": 0.2513
+   },
+   "delta_vs_baseline": {
+    "recall": 0.0,
+    "fppi": -0.0
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "max_recall_within_budget@1.0FPPI",
+   "threshold": 0.26705,
+   "metrics": {
+    "recall": 0.2152,
+    "fppi": 0.7906
+   },
+   "delta_vs_baseline": {
+    "recall": 0.1312,
+    "fppi": 0.5393
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "fixed_0.5",
+   "threshold": 0.49291,
+   "metrics": {
+    "recall": 0.08399,
+    "fppi": 0.25131
+   },
+   "delta_vs_baseline": {
+    "recall": 0.0,
+    "fppi": 0.0
+   },
+   "is_baseline": true
+  }
+ ]
+}

@@ -1,0 +1,266 @@
+{
+ "schema": "qif/run@1",
+ "run_id": "2026-12-07T21:35:53+0800",
+ "git": {
+  "sha": "6ec9657",
+  "dirty": true
+ },
+ "env": {
+  "python": "3.12.3",
+  "torch": "2.15.0+cu132",
+  "cuda": "13.2",
+  "device": "NVIDIA GB10"
+ },
+ "config": {
+  "path": "/home/yusiwen/git/xray-inspection/configs/weld.yaml",
+  "sha256": "d31f7d50d97664550dbc0c647ffe563e802bb596d58b1cc07783be885f0f5c76"
+ },
+ "data": {
+  "weld": {
+   "sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "n_files": 24407,
+   "n_bytes": 483502197,
+   "splits": {
+    "test": 2443,
+    "train": 15863,
+    "valid": 6101
+   },
+   "skipped": {
+    "unknown_folders": 0
+   },
+   "adapter": "weld_folders"
+  }
+ },
+ "seeds": [
+  0
+ ],
+ "results": [
+  {
+   "task": "image_level",
+   "domain": "weld/test",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "n": {
+    "negative": 600,
+    "positive": 1843
+   },
+   "metrics": {
+    "auc": 0.8559640079580394,
+    "recall@5pct_overkill": 0.5740640260444927
+   },
+   "at_operating_point": {
+    "budget": 0.05,
+    "threshold": 0.120179,
+    "recall": 0.5740640260444927,
+    "overkill_actual": 0.05
+   },
+   "per_class": {},
+   "extras": {
+    "domain_calibrated": {
+     "fp<=1%": {
+      "threshold": 0.144831,
+      "recall": 0.45903418339663593,
+      "overkill_actual": 0.01
+     },
+     "fp<=5%": {
+      "threshold": 0.120179,
+      "recall": 0.5740640260444927,
+      "overkill_actual": 0.05
+     },
+     "fp<=10%": {
+      "threshold": 0.104188,
+      "recall": 0.6462289744981009,
+      "overkill_actual": 0.1
+     }
+    },
+    "score_stats": {
+     "neg_mean": 0.0530342580874761,
+     "pos_mean": 0.1401956258902586
+    }
+   }
+  }
+ ],
+ "operating": {
+  "schema": "qif/operating@2",
+  "domain": "weld/valid",
+  "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+  "baseline": "fixed_0.5",
+  "chosen": {
+   "domain": "weld/valid",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "threshold": 0.11764247491955755,
+   "budget": 0.05,
+   "chosen_on": "valid",
+   "rule": "quantile_of_negatives@5%",
+   "metrics_at_op": {
+    "recall": 0.6003042816778961,
+    "overkill": 0.05
+   },
+   "notes": ""
+  },
+  "candidates": [
+   {
+    "domain": "weld/valid",
+    "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+    "threshold": 0.1592797204852104,
+    "budget": 0.01,
+    "chosen_on": "valid",
+    "rule": "quantile_of_negatives@1%",
+    "metrics_at_op": {
+     "recall": 0.3949141490980222,
+     "overkill": 0.01
+    },
+    "notes": ""
+   },
+   {
+    "domain": "weld/valid",
+    "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+    "threshold": 0.11764247491955755,
+    "budget": 0.05,
+    "chosen_on": "valid",
+    "rule": "quantile_of_negatives@5%",
+    "metrics_at_op": {
+     "recall": 0.6003042816778961,
+     "overkill": 0.05
+    },
+    "notes": ""
+   },
+   {
+    "domain": "weld/valid",
+    "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+    "threshold": 0.10190122351050378,
+    "budget": 0.1,
+    "chosen_on": "valid",
+    "rule": "quantile_of_negatives@10%",
+    "metrics_at_op": {
+     "recall": 0.6685503151488806,
+     "overkill": 0.1
+    },
+    "notes": ""
+   },
+   {
+    "domain": "weld/valid",
+    "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+    "threshold": 0.5,
+    "budget": 0.05,
+    "chosen_on": "fixed",
+    "rule": "fixed_0.5",
+    "metrics_at_op": {
+     "recall": 0.0004346881112801565,
+     "overkill": 0.0
+    },
+    "notes": "平坦 0.5，仅供与分位数规则对比（预算下分位阈值为 0.1176）"
+   }
+  ],
+  "comparison": [
+   {
+    "rule": "quantile_of_negatives@1%",
+    "threshold": 0.1592797204852104,
+    "metrics": {
+     "recall": 0.3949141490980222,
+     "overkill": 0.01
+    },
+    "delta_vs_baseline": {
+     "recall": 0.3945,
+     "overkill": 0.01
+    },
+    "is_baseline": false
+   },
+   {
+    "rule": "quantile_of_negatives@5%",
+    "threshold": 0.11764247491955755,
+    "metrics": {
+     "recall": 0.6003042816778961,
+     "overkill": 0.05
+    },
+    "delta_vs_baseline": {
+     "recall": 0.5999,
+     "overkill": 0.05
+    },
+    "is_baseline": false
+   },
+   {
+    "rule": "quantile_of_negatives@10%",
+    "threshold": 0.10190122351050378,
+    "metrics": {
+     "recall": 0.6685503151488806,
+     "overkill": 0.1
+    },
+    "delta_vs_baseline": {
+     "recall": 0.6681,
+     "overkill": 0.1
+    },
+    "is_baseline": false
+   },
+   {
+    "rule": "fixed_0.5",
+    "threshold": 0.5,
+    "metrics": {
+     "recall": 0.0004346881112801565,
+     "overkill": 0.0
+    },
+    "delta_vs_baseline": {
+     "recall": 0.0,
+     "overkill": 0.0
+    },
+    "is_baseline": true
+   }
+  ]
+ },
+ "aggregate": {
+  "auc": {
+   "mean": 0.856,
+   "sd": 0.0,
+   "min": 0.856,
+   "max": 0.856,
+   "n": 1
+  },
+  "seed": {
+   "mean": 0.0,
+   "sd": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "n": 1
+  }
+ },
+ "acceptance": {
+  "criteria": {
+   "auc": {
+    "metric": "auc",
+    "bar": 0.7,
+    "source": "判断（本书）——0.5 等于瞎猜，0.70 才算显示出可用的排序能力；跨域实测 0.824，留了余量",
+    "note": ""
+   }
+  },
+  "measured": {
+   "auc": 0.856
+  },
+  "gaps": {
+   "auc": 0.156
+  },
+  "verdict": "pass",
+  "gap": 0.156,
+  "rows": [
+   {
+    "metric": "auc",
+    "bar": 0.7,
+    "measured": 0.856,
+    "gap": 0.156,
+    "verdict": "pass",
+    "source": "判断（本书）——0.5 等于瞎猜，0.70 才算显示出可用的排序能力；跨域实测 0.824，留了余量"
+   }
+  ]
+ },
+ "artifacts": [
+  {
+   "role": "checkpoint_seed0",
+   "path": "/home/yusiwen/git/xray-inspection/labs/10-detection-train/artifacts/seed0/best.pt",
+   "sha256": "eb116b9c6681eceedde5a96bf77d008de18db716ca49285a1f14dc3035c3844e"
+  }
+ ],
+ "per_seed": [
+  {
+   "seed": 0,
+   "auc": 0.8559640079580394
+  }
+ ]
+}

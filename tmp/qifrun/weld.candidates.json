@@ -1,0 +1,127 @@
+{
+ "schema": "qif/operating@2",
+ "domain": "weld/valid",
+ "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+ "baseline": "fixed_0.5",
+ "chosen": {
+  "domain": "weld/valid",
+  "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+  "threshold": 0.11764247491955755,
+  "budget": 0.05,
+  "chosen_on": "valid",
+  "rule": "quantile_of_negatives@5%",
+  "metrics_at_op": {
+   "recall": 0.6003042816778961,
+   "overkill": 0.05
+  },
+  "notes": ""
+ },
+ "candidates": [
+  {
+   "domain": "weld/valid",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "threshold": 0.1592797204852104,
+   "budget": 0.01,
+   "chosen_on": "valid",
+   "rule": "quantile_of_negatives@1%",
+   "metrics_at_op": {
+    "recall": 0.3949141490980222,
+    "overkill": 0.01
+   },
+   "notes": ""
+  },
+  {
+   "domain": "weld/valid",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "threshold": 0.11764247491955755,
+   "budget": 0.05,
+   "chosen_on": "valid",
+   "rule": "quantile_of_negatives@5%",
+   "metrics_at_op": {
+    "recall": 0.6003042816778961,
+    "overkill": 0.05
+   },
+   "notes": ""
+  },
+  {
+   "domain": "weld/valid",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "threshold": 0.10190122351050378,
+   "budget": 0.1,
+   "chosen_on": "valid",
+   "rule": "quantile_of_negatives@10%",
+   "metrics_at_op": {
+    "recall": 0.6685503151488806,
+    "overkill": 0.1
+   },
+   "notes": ""
+  },
+  {
+   "domain": "weld/valid",
+   "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+   "threshold": 0.5,
+   "budget": 0.05,
+   "chosen_on": "fixed",
+   "rule": "fixed_0.5",
+   "metrics_at_op": {
+    "recall": 0.0004346881112801565,
+    "overkill": 0.0
+   },
+   "notes": "平坦 0.5，仅供与分位数规则对比（预算下分位阈值为 0.1176）"
+  }
+ ],
+ "comparison": [
+  {
+   "rule": "quantile_of_negatives@1%",
+   "threshold": 0.1592797204852104,
+   "metrics": {
+    "recall": 0.3949141490980222,
+    "overkill": 0.01
+   },
+   "delta_vs_baseline": {
+    "recall": 0.3945,
+    "overkill": 0.01
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "quantile_of_negatives@5%",
+   "threshold": 0.11764247491955755,
+   "metrics": {
+    "recall": 0.6003042816778961,
+    "overkill": 0.05
+   },
+   "delta_vs_baseline": {
+    "recall": 0.5999,
+    "overkill": 0.05
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "quantile_of_negatives@10%",
+   "threshold": 0.10190122351050378,
+   "metrics": {
+    "recall": 0.6685503151488806,
+    "overkill": 0.1
+   },
+   "delta_vs_baseline": {
+    "recall": 0.6681,
+    "overkill": 0.1
+   },
+   "is_baseline": false
+  },
+  {
+   "rule": "fixed_0.5",
+   "threshold": 0.5,
+   "metrics": {
+    "recall": 0.0004346881112801565,
+    "overkill": 0.0
+   },
+   "delta_vs_baseline": {
+    "recall": 0.0,
+    "overkill": 0.0
+   },
+   "is_baseline": true
+  }
+ ]
+}

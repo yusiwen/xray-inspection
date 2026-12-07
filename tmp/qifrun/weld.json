@@ -1,0 +1,13 @@
+{
+ "domain": "weld/valid",
+ "data_sha": "7e1cad7468e4f02102e722843f47cf617b72078ea5f06372852b641f734005f7",
+ "threshold": 0.11764247491955755,
+ "budget": 0.05,
+ "chosen_on": "valid",
+ "rule": "quantile_of_negatives@5%",
+ "metrics_at_op": {
+  "recall": 0.6003042816778961,
+  "overkill": 0.05
+ },
+ "notes": ""
+}

@@ -7,8 +7,11 @@ input: {size: 256, stride: 160}
 splits: {train: train, test: test}
 checkpoint: labs/11-segmentation-train/artifacts/best.pt
 # 验收：test Dice。0.50 是「勉强能用」的下限（书里 Lab 11 实测 0.585±0.065）
+seeds: [0]
 acceptance:
-  dice: 0.50
+  dice:
+    bar: 0.50
+    source: 判断（本书）——「勉强能用」的下限；Lab 11 三个种子实测 0.5854 ± 0.065，故门槛压在均值以下
 operating_point:
   budget: 0.05
   rule: max_dice_within_budget

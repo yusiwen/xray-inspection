@@ -1,0 +1,13 @@
+{
+ "domain": "tire/valid",
+ "data_sha": "1bca875784eaa74d3497e47564c546b4351c15762bb2b60a0b9a0bdb60a40c1f",
+ "threshold": 0.49291,
+ "budget": 0.5,
+ "chosen_on": "valid",
+ "rule": "max_recall_within_budget@0.5FPPI",
+ "metrics_at_op": {
+  "recall": 0.084,
+  "fppi": 0.2513
+ },
+ "notes": ""
+}

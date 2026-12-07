@@ -402,7 +402,7 @@ UncalibratedDomain: domain 'weld/test' has no operating point matching data_sha 
 
 | 阶段 | 内容 | 前置条件 | 工期 |
 |---|---|---|---|
-| P2 | 工作点规则库（预算内最大化 / 固定阈值 / 百分点）并**强制多规则对比入证据包**；多 seed 编排进 runner；验收判据集中到 `acceptance.py` | P1 回归门禁绿 | 5 人日 |
+| P2 | 工作点规则库（预算内最大化 / 固定阈值 / 百分点）并**强制多规则对比入证据包**；多 seed 编排进 runner；验收判据集中到 `acceptance.py` | P1 回归门禁绿 | **已完成**（原估 5 人日） |
 | P3 | 模型族（检测/分割/异常）通用化；服务化适配；复核 UI | 出现第二个真实客户，或第三类工件 | 3 周+ |
 
 **P2 的第一件事应当是「把阈值规则做成可比较的候选集」**，因为 §2.1 第 2 条已经证明：单规则选点会静默丢 0.049 Dice。这条不做，框架等于把已知缺陷固化。
@@ -524,6 +524,9 @@ operating_point:
 | T10 回归门禁 | 完成（检测 + 跨域） | 三个种子 mAP/top1/召回逐位复现；跨域 0.824 / 0.573 复现 |
 | T11 文档 | 完成 | `qif/README.md` 五步接入 + 三条「不做」 |
 | T12 收尾 | 完成 | `verify.sh --with-qif` 会跑 80 个测试（书本体仍只需 15 秒） |
+| P2-a 规则库 | 完成 | 三种任务各三到四条规则，含朴素 `fixed_0.5`；`operating.doc()` 存全表与相对基准的差，`require_doc()` / `verify()` 两头都拒绝单规则标定 |
+| P2-b 多 seed | 完成 | `seeds:` 或 `--seeds`；逐 seed 结果 + `aggregate`（mean/sd/min/max），判据作用于均值；声称多 seed 却没有 spread 块会被 `verify()` 拦下 |
+| P2-c 验收判据 | 完成 | `qif/acceptance.py`：判据带 `source`，verdict/gap 只在 `evaluate()` 一处算，`require_sources()` 把「这个 0.5 哪来的」变成启动错误 |
 
 ### P1 收尾时的状态
 

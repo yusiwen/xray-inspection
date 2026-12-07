@@ -14,6 +14,11 @@ Dice inside a false-alarm budget lost 0.049 Dice against a flat 0.50 across thre
 seeds, because 349 validation images hold only 49 defects and an argmax over a
 noisy statistic picks the tail. Hence `candidates()` returns several rules rather
 than assuming the clever one wins.
+
+Third: keeping the losers is a contract, not a courtesy. `doc()` bundles every
+candidate with its distance from the naive baseline, and `require_doc()` refuses a
+calibration carrying fewer than two rules. One rule recorded is a preference
+someone had; two rules measured is a decision someone can audit.
 """
 
 from __future__ import annotations
@@ -130,7 +135,21 @@ def from_detection_sweep(sweep: dict, *, domain: str, data_sha: str,
             budget=budget, chosen_on=chosen_on, rule=f"max_recall_within_budget@{budget}FPPI",
             metrics_at_op={"recall": round(float(best[0]), 4),
                            "fppi": round(float(best[2]), 4)}))
+
+    # 朴素的对照点：扫描网格上离 0.5 最近的那个。没有它，所有候选都是「聪明
+    # 规则」，而上一节已经量过：聪明规则会输给平坦的 0.5。
+    i = min(range(len(thresholds)), key=lambda j: abs(float(thresholds[j]) - 0.5))
+    out.append(OperatingPoint(
+        domain=domain, data_sha=data_sha, threshold=round(float(thresholds[i]), 5),
+        budget=budget_of(out), chosen_on="fixed", rule="fixed_0.5",
+        metrics_at_op={"recall": sweep["recall"][i], "fppi": sweep["fppi"][i]},
+        notes=f"最接近 0.5 的扫描点（{thresholds[i]:.4f}），用于与预算内最大化对比"))
     return out
+
+
+def budget_of(cands: list[OperatingPoint]) -> float:
+    """The first candidate's budget, for scripts that need one number."""
+    return cands[0].budget if cands else 0.0
 
 
 def save(op: OperatingPoint, path: str | Path) -> Path:
@@ -168,3 +187,116 @@ def require(path: str | Path, domain: str, data_sha: str) -> OperatingPoint:
             f"current data is {data_sha[:12]}…\n"
             f"  the dataset changed under the threshold; recalibrate")
     return op
+
+
+# ------------------------------------------------------------------ comparison
+
+
+def from_segmentation_rows(rows, *, domain: str, data_sha: str, budget: float,
+                           chosen_on: str = "valid") -> list[OperatingPoint]:
+    """Segmentation candidate set, from `segmentation.choose_threshold()`'s sweep.
+
+    rows: (thr, overkill, pixel_recall, dice, image_recall), one per grid point.
+    Three rules, because the measured failure here is the same shape as elsewhere:
+    the rule that maximises the headline metric is not reliably the right one.
+    """
+    if not rows:
+        raise UncalibratedDomain("empty segmentation sweep")
+    within = [r for r in rows if r[1] <= budget]
+    picks: list[tuple[str, tuple]] = []
+    if within:
+        picks.append(("max_dice_within_budget", max(within, key=lambda r: (round(r[3], 5), -r[0]))))
+        picks.append(("lowest_threshold_within_budget", within[0]))
+    else:
+        picks.append(("lowest_overkill", min(rows, key=lambda r: (r[1], -r[2]))))
+    picks.append(("fixed_0.5", min(rows, key=lambda r: abs(r[0] - 0.5))))
+    out = []
+    for rule, r in picks:
+        out.append(OperatingPoint(
+            domain=domain, data_sha=data_sha, threshold=float(r[0]),
+            budget=budget, chosen_on=chosen_on if rule != "fixed_0.5" else "fixed",
+            rule=rule,
+            metrics_at_op={"dice": round(float(r[3]), 4), "overkill": round(float(r[1]), 4),
+                           "pixel_recall": round(float(r[2]), 4)}))
+    return out
+
+
+def compare(cands: list[OperatingPoint], baseline: str = "fixed_0.5") -> list[dict]:
+    """Each candidate beside the naive baseline, on the metrics they share.
+
+    The delta is the number the audit reads: if the chosen rule is worse than the
+    baseline by more than the seed spread, the rule - not the model - is the
+    defect, and the candidate table is where that shows up.
+    """
+    base = next((c for c in cands if c.rule == baseline), None)
+    if base is None:
+        raise KeyError(f"baseline rule {baseline!r} not among {[c.rule for c in cands]}")
+    rows = []
+    for c in cands:
+        shared = [k for k, v in c.metrics_at_op.items()
+                  if isinstance(v, (int, float)) and isinstance(base.metrics_at_op.get(k), (int, float))]
+        rows.append({
+            "rule": c.rule, "threshold": c.threshold,
+            "metrics": dict(c.metrics_at_op),
+            "delta_vs_baseline": {k: round(float(c.metrics_at_op[k]) - float(base.metrics_at_op[k]), 4)
+                                  for k in shared},
+            "is_baseline": c.rule == baseline,
+        })
+    return rows
+
+
+def doc(*, domain: str, data_sha: str, chosen: OperatingPoint,
+        cands: list[OperatingPoint], baseline: str = "fixed_0.5") -> dict:
+    """The calibration record: the whole candidate set, not just the winner."""
+    if len(cands) < 2:
+        raise UncalibratedDomain(
+            f"only {len(cands)} candidate rule(s); a calibration needs at least two "
+            f"(the rule that lost is the evidence that the rule that won was chosen)")
+    return {
+        "schema": "qif/operating@2",
+        "domain": domain, "data_sha": data_sha, "baseline": baseline,
+        "chosen": chosen.to_dict(),
+        "candidates": [c.to_dict() for c in cands],
+        "comparison": compare(cands, baseline),
+    }
+
+
+def save_doc(d: dict, path: str | Path) -> Path:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return p
+
+
+def load_doc(path: str | Path) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def doc_path(chosen_path: str | Path) -> Path:
+    """`qif_runs/tire.json` -> `qif_runs/tire.candidates.json`."""
+    p = Path(chosen_path)
+    return p.with_name(p.stem + ".candidates.json")
+
+
+def require_doc(path: str | Path, domain: str, data_sha: str) -> dict:
+    """Like `require()`, but for the whole set: no candidates file, no evaluation."""
+    p = Path(path)
+    if not p.exists():
+        raise UncalibratedDomain(
+            f"no candidate set at {p}\n"
+            f"  calibrate with: python -m qif.runner --config <config> --calibrate\n"
+            f"  (reason: a threshold without its losers cannot be audited)")
+    d = load_doc(p)
+    if d.get("domain") != domain:
+        raise UncalibratedDomain(
+            f"candidate set at {p} is for domain {d.get('domain')!r}, not {domain!r}\n"
+            f"  thresholds do not transfer between objects; recalibrate for {domain!r}")
+    if d.get("data_sha") != data_sha:
+        raise UncalibratedDomain(
+            f"candidate set at {p} was calibrated on data {str(d.get('data_sha'))[:12]}…, "
+            f"current data is {data_sha[:12]}…\n  the dataset changed under the threshold; recalibrate")
+    if len(d.get("candidates", [])) < 2:
+        raise UncalibratedDomain(
+            f"candidate set at {p} holds {len(d.get('candidates', []))} rule(s); "
+            f"a single rule is a preference, not a calibration")
+    return d

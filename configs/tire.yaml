@@ -5,13 +5,17 @@ taxonomy: taxonomy/tire.yaml
 task: detection
 input: {size: 480, stride: 4}
 splits: {train: train, valid: valid, test: test}
-checkpoint: labs/10-detection-train/artifacts/seed0/best.pt
+checkpoint: labs/10-detection-train/artifacts/seed{seed}/best.pt
+# 三个种子的权重都在；标定用第一个，评估三个都跑，报告写 mean ± sd
+seeds: [0, 1, 2]
 # 复现 labs 的枚举（1142/382/381，把那 4 张缺 label 的图当成零框负样本）。
 # 正确的默认是 true（丢掉它们）——这里为了和书里的数字对齐才显式关掉。
 drop_unlabelled: false
 # 验收项：每图只报 1 框时的命中率。门槛的理由见第 19 章，不是反推出来的
 acceptance:
-  one_box_per_image_recall: 0.50
+  one_box_per_image_recall:
+    bar: 0.50
+    source: 产品决策（第 19 章）——复核员按提示看，命中率不如随机挑时提示就是负价值；0.50 是这条产品线，不是从本次结果反推的（实测 0.30 上下）
 operating_point:
   budget: 0.5          # 每图允许的假框数（FPPI）
   rule: max_recall_within_budget@0.5FPPI

@@ -21,6 +21,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from qif import acceptance
 from qif.evaluate.base import EvalResult
 from qif.schema import file_sha256
 
@@ -51,15 +52,17 @@ def env_fingerprint() -> dict:
 
 
 def verdict_of(criteria: dict, measured: dict) -> tuple[str, float]:
-    """pass only if every criterion is met; gap = worst margin."""
-    if not criteria:
-        raise EvidenceError("no acceptance criteria: a run without a bar cannot pass")
-    gaps = []
-    for k, bar in criteria.items():
-        if k not in measured:
-            raise EvidenceError(f"criterion {k!r} has no measured value")
-        gaps.append(float(measured[k]) - float(bar))
-    return ("pass" if all(g >= 0 for g in gaps) else "fail"), round(min(gaps), 4)
+    """pass only if every criterion is met; gap = worst margin.
+
+    The arithmetic lives in `qif.acceptance` because a bar is a product decision
+    and this module is about a run; the wrapper stays so bundles written before
+    that split keep verifying.
+    """
+    try:
+        verdict, gap, _ = acceptance.evaluate(criteria, measured)
+    except acceptance.AcceptanceError as e:
+        raise EvidenceError(str(e)) from None
+    return verdict, gap
 
 
 class Run:
@@ -77,6 +80,8 @@ class Run:
             "data": {},
             "seeds": seeds or [],
             "results": [],
+            "operating": {},
+            "aggregate": {},
             "acceptance": {},
             "artifacts": [],
         }
@@ -97,10 +102,32 @@ class Run:
             {"role": role, "path": str(p), "sha256": file_sha256(p) if p.exists() else ""})
         return self
 
+    def set_operating(self, d: dict) -> "Run":
+        """Store the whole candidate set, not the winner.
+
+        The losers are the audit trail: they are what makes "we chose this rule"
+        a decision instead of a preference nobody can check.
+        """
+        keys = ("schema", "domain", "data_sha", "baseline", "chosen",
+                "candidates", "comparison")
+        self.doc["operating"] = {k: d[k] for k in keys if k in d}
+        return self
+
+    def set_aggregate(self, per_seed: list[dict]) -> "Run":
+        """mean ± sd across seeds; also kept per seed in `per_seed`."""
+        self.doc["aggregate"] = acceptance.aggregate(per_seed)
+        self.doc["per_seed"] = per_seed
+        return self
+
     def set_acceptance(self, criteria: dict, measured: dict) -> "Run":
-        verdict, gap = verdict_of(criteria, measured)
-        self.doc["acceptance"] = {"criteria": criteria, "measured": measured,
-                                  "verdict": verdict, "gap": gap}
+        crit = acceptance.normalize(criteria)
+        verdict, gap, gaps = acceptance.evaluate(criteria, measured)
+        self.doc["acceptance"] = {
+            "criteria": {m: c.to_dict() for m, c in crit.items()},
+            "measured": dict(measured), "gaps": gaps,
+            "verdict": verdict, "gap": gap,
+            "rows": acceptance.rows(criteria, measured),
+        }
         return self
 
     def write(self, out_dir: str | Path) -> Path:
@@ -142,6 +169,8 @@ def verify(path: str | Path, check_files: bool = True) -> dict:
         if a.get("sha256") and file_sha256(ap) != a["sha256"]:
             raise EvidenceError(f"{p}: artifact {a['role']} hash mismatch at {ap}")
 
+    _check_operating(p, doc)
+
     acc = doc.get("acceptance") or {}
     if not acc:
         raise EvidenceError(f"{p}: no acceptance block; a run without a verdict is a draft")
@@ -152,4 +181,53 @@ def verify(path: str | Path, check_files: bool = True) -> dict:
             f"imply {expected!r} (gap {gap}) - verdict edited by hand?")
     if abs(float(acc.get("gap", 0)) - gap) > 1e-9:
         raise EvidenceError(f"{p}: acceptance.gap {acc.get('gap')} != recomputed {gap}")
+
+    # 逐 seed 的均值是报告里的数，但它必须能回到每个 seed 上：只存均值等于
+    # 把方差藏起来，而方差决定了 0.01 的差异算不算结论。
+    seeds = doc.get("seeds") or []
+    if len(seeds) > 1:
+        agg = doc.get("aggregate") or {}
+        per_seed = doc.get("per_seed") or []
+        if not agg or not per_seed:
+            raise EvidenceError(
+                f"{p}: {len(seeds)} seeds but no aggregate/per_seed block; "
+                f"a mean without its spread is a single number wearing a costume")
+        if len(per_seed) != len(seeds):
+            raise EvidenceError(
+                f"{p}: {len(seeds)} seeds but {len(per_seed)} per-seed rows")
+        for metric, m in (acc.get("measured") or {}).items():
+            want = round(float(m), 4)
+            got = agg.get(metric, {}).get("mean")
+            if got is None or abs(float(got) - want) > 1e-9:
+                raise EvidenceError(
+                    f"{p}: acceptance.measured[{metric!r}]={m} is not the mean of the "
+                    f"per-seed values ({got}); the bar is applied to the mean or not at all")
     return doc
+
+
+def _check_operating(p: Path, doc: dict) -> None:
+    """The candidate set is mandatory, and it must be internally ordered."""
+    op = doc.get("operating") or {}
+    if not op:
+        raise EvidenceError(
+            f"{p}: no operating block; a threshold without its losing candidates "
+            f"cannot be audited (recalibrate with --calibrate)")
+    cands = op.get("candidates") or []
+    if len(cands) < 2:
+        raise EvidenceError(
+            f"{p}: operating.candidates holds {len(cands)} rule(s); "
+            f"a single rule is a preference, not a calibration")
+    chosen = op.get("chosen") or {}
+    pairs = {(c.get("rule"), round(float(c.get("threshold", 0)), 6)) for c in cands}
+    if (chosen.get("rule"), round(float(chosen.get("threshold", 0)), 6)) not in pairs:
+        raise EvidenceError(
+            f"{p}: operating.chosen ({chosen.get('rule')} @ {chosen.get('threshold')}) "
+            f"is not among the recorded candidates - the winner was edited in")
+    if op.get("baseline") not in {c.get("rule") for c in cands}:
+        raise EvidenceError(
+            f"{p}: operating.baseline {op.get('baseline')!r} is not a candidate; "
+            f"a comparison needs a point to be compared against")
+    if len(op.get("comparison") or []) != len(cands):
+        raise EvidenceError(
+            f"{p}: comparison has {len(op.get('comparison') or [])} rows for "
+            f"{len(cands)} candidates")

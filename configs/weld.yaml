@@ -7,8 +7,11 @@ input: {size: 480}
 splits: {train: train, valid: valid, test: test}
 # 焊缝没有框，验收只能是图像级判别。门槛取 0.5 AUC 之上的明确线：
 # 0.5 等于瞎猜，0.70 才算显示出可用的排序能力（判断，不是实测标定）
+seeds: [0]
 acceptance:
-  auc: 0.70
+  auc:
+    bar: 0.70
+    source: 判断（本书）——0.5 等于瞎猜，0.70 才算显示出可用的排序能力；跨域实测 0.824，留了余量
 operating_point:
   budget: 0.05
   rule: quantile_of_negatives@5%

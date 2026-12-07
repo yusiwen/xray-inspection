@@ -2,14 +2,18 @@
 
     python -m qif.runner --config configs/tire.yaml --calibrate
     python -m qif.runner --config configs/tire.yaml --eval-only
+    python -m qif.runner --config configs/tire.yaml --eval-only --seeds 0,1,2
 
 `--eval-only` refuses to run without a calibrated operating point for the domain
-it is about to evaluate. That refusal is the whole point (see qif.operating): a
-threshold that travelled from another dataset produces a report full of passes.
+and data it is about to evaluate, and refuses again if that calibration recorded
+only one candidate rule. Both refusals are the point (see `qif.operating`): a
+threshold that travelled from another dataset produces a report full of passes,
+and a threshold chosen without a measured alternative is a preference.
 
-P1 scope: detection (boxes) and image-level scoring. Pixel-level segmentation
-reuses the same adapters and is the one P1 item still open; `--eval-only` says so
-instead of silently returning image-level numbers for a mask dataset.
+Multi-seed: `--seeds` (or `seeds:` in the config) evaluates the same config over
+several checkpoints and reports mean ± sd. One run is a sample from a seed
+distribution - the identical configuration moved test mAP from 0.3081 to 0.3004
+on a rerun - so the bundle carries the spread and the bar is applied to the mean.
 """
 
 from __future__ import annotations
@@ -23,10 +27,11 @@ import numpy as np
 import torch
 import yaml
 
-from qif import evidence, operating, taxonomy
+from qif import acceptance, evidence, operating, taxonomy
 from qif.adapters.ksdd2_mask import KSDD2Mask
 from qif.adapters.tire_yolo import TireYolo
 from qif.adapters.weld_folders import WeldFolders
+from qif.evaluate.base import EvalResult
 from qif.evaluate import detection as det_eval
 from qif.evaluate import image_level as img_eval
 from qif.evaluate import segmentation as seg_eval
@@ -36,6 +41,7 @@ from qif.models.unet import UNet
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTERS = {"tire_yolo": TireYolo, "weld_folders": WeldFolders, "ksdd2_mask": KSDD2Mask}
+DEFAULT_CKPT = "labs/10-detection-train/artifacts/seed{seed}/best.pt"
 
 
 def load_config(path: str | Path) -> dict:
@@ -61,6 +67,19 @@ def build_adapter(cfg: dict, drop_unlabelled: bool | None = None):
     return cls(root, tax), tax
 
 
+def checkpoint_for(cfg: dict, seed: int, override: str | None = None) -> Path:
+    """Resolve a checkpoint per seed.
+
+    A config may template the seed (`.../seed{seed}/best.pt`) or pin one file, in
+    which case every seed reads the same weights - legal, but then the run is one
+    seed repeated and the spread will say so.
+    """
+    if override:
+        return Path(override)
+    tmpl = str(cfg.get("checkpoint", DEFAULT_CKPT))
+    return ROOT / (tmpl.format(seed=seed) if "{seed}" in tmpl else tmpl)
+
+
 def load_model(ckpt: str | Path, cfg: dict):
     blob = torch.load(ckpt, map_location="cpu")
     if cfg["task"] == "segmentation":
@@ -78,13 +97,18 @@ def load_model(ckpt: str | Path, cfg: dict):
     return model.eval(), blob
 
 
-def _scores_by_split(model, cfg, ad, tax, keys_by_split, device):
-    """Image-level score for every key, split by split."""
+def _scores(model, cfg, ad, keys, device):
     size = cfg.get("input", {}).get("size", 480)
-    out = {}
-    for split, keys in keys_by_split.items():
-        out[split] = infer_positive_scores(model, ad, keys, size=size, device=device)
-    return out
+    return infer_positive_scores(model, ad, keys, size=size, device=device)
+
+
+def _pos_mask(ad, keys) -> np.ndarray:
+    if ad.kind == "mask":
+        return np.array([ad.is_defective(k) for k in keys])
+    return np.array([not ad.sample(k).is_negative for k in keys])
+
+
+# ------------------------------------------------------------------ calibrate
 
 
 def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
@@ -98,128 +122,141 @@ def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
         raise SystemExit(f"标定 split {split_name!r} 不在数据里，可选 {sorted(splits)}")
 
     keys = splits[split_name]
-
-    if cfg["task"] == "segmentation":
-        items = seg_eval.load_items(ad, keys)
-        probs = seg_eval.collect_probs(model, items, device)
-        pick = seg_eval.choose_threshold(probs, items,
-                                         budget=cfg["operating_point"]["budget"])
-        op = operating.OperatingPoint(
-            domain=f"{cfg['domain']}/{split_name}",
-            data_sha=ad.manifest(hash_files=False)["sha"],
-            threshold=float(pick["thr"]), budget=cfg["operating_point"]["budget"],
-            chosen_on=split_name,
-            rule="max_dice_within_budget",
-            metrics_at_op={"thr_lowest_variant": float(pick["thr_lowest"])})
-        p = operating.save(op, out_dir / f"{cfg['domain']}.json")
-        print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.2f}（过杀预算 "
-              f"{op.budget:.0%}）→ {p}")
-        print(f"  对照规则（预算内最低阈值）：{pick['thr_lowest']:.2f}")
-        return 0
-
-    if ad.kind == "boxes":
-        class_ids = {name: idx for idx, name in tax.id_map.items()}
-        preds = predict(model, ad, keys, size=cfg.get("input", {}).get("size", 480), device=device)
-        gts = ground_truth(ad, keys, cfg.get("input", {}).get("size", 480), class_ids)
-        sw = det_eval.sweep(preds, gts, num_classes=int(blob["num_classes"]))
-        budget = float(cfg["operating_point"]["budget"])
-        cands = operating.from_detection_sweep(
-            sw, domain=f"{cfg['domain']}/{split_name}",
-            data_sha=ad.manifest(hash_files=False)["sha"],
-            budgets=tuple(sorted({0.25, budget, budget * 2})), chosen_on=split_name)
-        op = operating.select(cands, f"max_recall_within_budget@{budget}FPPI")
-        p = operating.save(op, out_dir / f"{cfg['domain']}.json")
-        print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.5f}（每图 {budget} 个假框预算，"
-              f"valid 召回 {op.metrics_at_op['recall']}）→ {p}")
-        for c in cands:
-            print(f"  候选 {c.rule:38} thr={c.threshold:.5f} 召回={c.metrics_at_op.get('recall')} "
-                  f"FPPI={c.metrics_at_op.get('fppi')}")
-        return 0
-    if ad.kind == "image_level":
-        pos_mask = np.array([not ad.sample(k).is_negative for k in keys])
-    elif ad.kind == "mask":
-        pos_mask = np.array([ad.is_defective(k) for k in keys])
-    else:
-        raise SystemExit(f"不认识的标签制式 {ad.kind!r}")
-
-    # 只有图像级/掩膜才走分位数标定；检测在上面就走掉了
-    scores = _scores_by_split(model, cfg, ad, tax, {split_name: keys}, device)[split_name]
-    cands = operating.candidates(scores[~pos_mask], scores[pos_mask],
-                                 domain=f"{cfg['domain']}/{split_name}",
-                                 data_sha=ad.manifest(hash_files=False)["sha"],
-                                 chosen_on=split_name)
-    op = operating.select(cands, cfg["operating_point"].get("rule"))
-    p = operating.save(op, out_dir / f"{cfg['domain']}.json")
-    print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.4f}（规则 {op.rule}）→ {p}")
-    for c in cands:
-        print(f"  候选 {c.rule:34} thr={c.threshold:.4f} 召回={c.metrics_at_op.get('recall')}")
-    return 0
-
-
-def cmd_eval_only(cfg: dict, ckpt: Path, out_dir: Path, all_splits: bool = False) -> int:
-    ad, tax = build_adapter(cfg)
-    manifest = ad.manifest(hash_files=False)
-    op = operating.require(out_dir / f"{cfg['domain']}.json",
-                           domain=f"{cfg['domain']}/{cfg['operating_point'].get('chosen_on', 'valid')}",
-                           data_sha=manifest["sha"])
-
-    model, blob = load_model(ckpt, cfg)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model.to(torch.device(device))
+    domain = f"{cfg['domain']}/{split_name}"
+    data_sha = ad.manifest(hash_files=False)["sha"]
+    budget = float(cfg["operating_point"]["budget"])
     size = cfg.get("input", {}).get("size", 480)
 
-    run = evidence.Run(config_path=ROOT / "configs" / f"{cfg['domain']}.yaml",
-                       root=ROOT, seeds=[blob.get("seed", 0)])
-    run.add_data(cfg["domain"], manifest)
-    run.add_artifact("checkpoint", ckpt)
-
-    splits = ad.splits()
-    test_split = "test" if "test" in splits else sorted(splits)[-1]
-    # 跨域实验报的是「整个数据集」的判别力（书里的 0.8704 就是这个口径），
-    # 而域内评估只该看 test。两者分母不同，所以必须显式选，不能悄悄取一个。
-    if all_splits:
-        keys = [k for ks in splits.values() for k in ks]
-    else:
-        keys = splits[test_split]
-
     if cfg["task"] == "segmentation":
         items = seg_eval.load_items(ad, keys)
         probs = seg_eval.collect_probs(model, items, device)
-        r = seg_eval.evaluate_probs(probs, items, domain=f"{cfg['domain']}/{test_split}",
-                                    data_sha=manifest["sha"], thr=op.threshold)
-        measured = {"dice": r.metrics["dice"]}
-    elif cfg["task"] == "detection":
+        pick = seg_eval.choose_threshold(probs, items, budget=budget)
+        cands = operating.from_segmentation_rows(
+            pick["rows"], domain=domain, data_sha=data_sha, budget=budget, chosen_on=split_name)
+        rule = cfg["operating_point"].get("rule", "max_dice_within_budget")
+    elif ad.kind == "boxes":
         class_ids = {name: idx for idx, name in tax.id_map.items()}
         preds = predict(model, ad, keys, size=size, device=device)
         gts = ground_truth(ad, keys, size, class_ids)
-        r = det_eval.evaluate(preds, gts, domain=f"{cfg['domain']}/{test_split}",
-                              data_sha=manifest["sha"], num_classes=blob["num_classes"],
-                              thr=op.threshold, budget=cfg["operating_point"]["budget"],
-                              size=size)
-        measured = {"one_box_per_image_recall": r.metrics["top1"]}
-    elif cfg["task"] == "image_level":
-        scores = _scores_by_split(model, cfg, ad, tax, {test_split: keys}, device)[test_split]
-        if ad.kind == "mask":
-            pos_mask = np.array([ad.is_defective(k) for k in keys])
-        else:
-            pos_mask = np.array([not ad.sample(k).is_negative for k in keys])
-        r = img_eval.evaluate(scores[~pos_mask], scores[pos_mask],
-                              domain=f"{cfg['domain']}/{test_split}",
-                              data_sha=manifest["sha"])
-        measured = {"auc": r.metrics["auc"]}
+        sw = det_eval.sweep(preds, gts, num_classes=int(blob["num_classes"]))
+        cands = operating.from_detection_sweep(
+            sw, domain=domain, data_sha=data_sha,
+            budgets=tuple(sorted({0.25, budget, budget * 2})), chosen_on=split_name)
+        rule = cfg["operating_point"].get("rule", f"max_recall_within_budget@{budget}FPPI")
     else:
-        raise SystemExit(f"task {cfg['task']!r} 尚未实现（P1 余项：像素级分割）")
+        scores = _scores(model, cfg, ad, keys, device)
+        pos = _pos_mask(ad, keys)
+        cands = operating.candidates(scores[~pos], scores[pos], domain=domain,
+                                     data_sha=data_sha, chosen_on=split_name)
+        rule = cfg["operating_point"].get("rule", "quantile_of_negatives@5%")
 
-    run.add_result(r)
-    run.set_acceptance(cfg.get("acceptance", {}), measured)
+    op = operating.select(cands, rule)
+    d = operating.doc(domain=domain, data_sha=data_sha, chosen=op, cands=cands)
+    p = operating.save(op, out_dir / f"{cfg['domain']}.json")
+    operating.save_doc(d, operating.doc_path(p))
+
+    print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.5f}（规则 {op.rule}）→ {p}")
+    for row in d["comparison"]:
+        flag = "选" if row["rule"] == op.rule else ("基准" if row["is_baseline"] else "  ")
+        delta = row["delta_vs_baseline"].get("recall", row["delta_vs_baseline"].get("dice"))
+        print(f"  {flag} {row['rule']:38} thr={row['threshold']:.5f} "
+              f"指标={row['metrics']} 相对基准 {delta:+}" if isinstance(delta, float)
+              else f"  {flag} {row['rule']:38} thr={row['threshold']:.5f} 指标={row['metrics']}")
+    print(f" 候选集 {len(d['candidates'])} 条规则 → {operating.doc_path(p)}")
+    return 0
+
+
+# ------------------------------------------------------------------- evaluate
+
+
+def evaluate_one(cfg: dict, ckpt: Path, ad, tax, keys, *, split_name: str,
+                 data_sha: str, threshold: float, device: str) -> tuple[EvalResult, dict]:
+    """One seed: load, infer, evaluate. Returns (EvalResult, measured metrics)."""
+    model, blob = load_model(ckpt, cfg)
+    model.to(torch.device(device))
+    size = cfg.get("input", {}).get("size", 480)
+    domain = f"{cfg['domain']}/{split_name}"
+
+    if cfg["task"] == "segmentation":
+        items = seg_eval.load_items(ad, keys)
+        probs = seg_eval.collect_probs(model, items, device)
+        r = seg_eval.evaluate_probs(probs, items, domain=domain, data_sha=data_sha, thr=threshold)
+        return r, {"dice": r.metrics["dice"]}
+    if cfg["task"] == "detection":
+        class_ids = {name: idx for idx, name in tax.id_map.items()}
+        preds = predict(model, ad, keys, size=size, device=device)
+        gts = ground_truth(ad, keys, size, class_ids)
+        r = det_eval.evaluate(preds, gts, domain=domain, data_sha=data_sha,
+                              num_classes=blob["num_classes"], thr=threshold,
+                              budget=cfg["operating_point"]["budget"], size=size)
+        return r, {"one_box_per_image_recall": r.metrics["top1"], "map50": r.metrics["map50"]}
+    scores = _scores(model, cfg, ad, keys, device)
+    pos = _pos_mask(ad, keys)
+    r = img_eval.evaluate(scores[~pos], scores[pos], domain=domain, data_sha=data_sha)
+    return r, {"auc": r.metrics["auc"]}
+
+
+def cmd_eval_only(cfg: dict, seeds: list[int], out_dir: Path,
+                  ckpt_override: str | None = None, all_splits: bool = False) -> int:
+    ad, tax = build_adapter(cfg)
+    manifest = ad.manifest(hash_files=False)
+    split_name = cfg["operating_point"].get("chosen_on", "valid")
+    domain = f"{cfg['domain']}/{split_name}"
+
+    # 候选集是硬门槛：没有它就不知道这个阈值赢过谁。
+    doc = operating.require_doc(operating.doc_path(out_dir / f"{cfg['domain']}.json"),
+                                domain=domain, data_sha=manifest["sha"])
+    op = operating.OperatingPoint(**doc["chosen"])
+    criteria = acceptance.require_sources(cfg.get("acceptance") or {})
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    splits = ad.splits()
+    test_split = "test" if "test" in splits else sorted(splits)[-1]
+    # 跨域实验报的是「整个数据集」的判别力（书里的跨域 AUC 就是这个口径），
+    # 而域内评估只该看 test。两者分母不同，所以必须显式选，不能悄悄取一个。
+    keys = [k for ks in splits.values() for k in ks] if all_splits else splits[test_split]
+
+    run = evidence.Run(config_path=ROOT / "configs" / f"{cfg['domain']}.yaml",
+                       root=ROOT, seeds=seeds)
+    run.add_data(cfg["domain"], manifest)
+    run.set_operating(doc)
+
+    per_seed: list[dict] = []
+    results = []
+    for seed in seeds:
+        ckpt = checkpoint_for(cfg, seed, ckpt_override)
+        if not ckpt.exists():
+            raise SystemExit(f"seed {seed}: checkpoint 不存在 {ckpt}")
+        r, measured = evaluate_one(cfg, ckpt, ad, tax, keys, split_name=test_split,
+                                   data_sha=manifest["sha"], threshold=op.threshold,
+                                   device=device)
+        run.add_artifact(f"checkpoint_seed{seed}", ckpt)
+        run.add_result(r)
+        results.append(r)
+        per_seed.append({"seed": seed, **measured})
+        print(f"  seed {seed}: " + ", ".join(f"{k}={v:.4f}" for k, v in measured.items()))
+
+    run.set_aggregate(per_seed)
+    measured_mean = {m: run.doc["aggregate"][m]["mean"]
+                     for m in criteria if m in run.doc["aggregate"]}
+    missing = [m for m in criteria if m not in measured_mean]
+    if missing:
+        raise SystemExit(f"验收判据 {missing} 没有对应的测量值；配置与任务不匹配")
+    run.set_acceptance(cfg["acceptance"], measured_mean)
     p = run.write(out_dir / "runs" / run.doc["run_id"])
     evidence.verify(p)
 
-    print(f"域 {r.domain}  指标 {json.dumps(r.metrics, ensure_ascii=False)}")
-    print(f"工作点 阈值 {op.threshold:.4f}（{op.rule}，来自 {op.chosen_on}）")
-    print(f"验收 {measured} → {run.doc['acceptance']['verdict'].upper()}"
-          f"（gap {run.doc['acceptance']['gap']:+.4f}）")
-    print(f"证据包 {p}")
+    print(f"域 {results[0].domain}  阈值 {op.threshold:.4f}（{op.rule}，来自 {op.chosen_on}）")
+    if len(seeds) > 1:
+        print("  跨 seed：" + ", ".join(
+            f"{m} {a['mean']}±{a['sd']}" for m, a in run.doc["aggregate"].items()
+            if m in criteria))
+    acc = run.doc["acceptance"]
+    print(f"  验收 {acc['verdict'].upper()}（gap {acc['gap']:+.4f}）")
+    for row in acc["rows"]:
+        print(f"    {row['metric']:28} bar={row['bar']} measured={row['measured']} "
+              f"gap={row['gap']:+.4f} {row['verdict']}")
+    print(f"  证据包 {p}")
     return 0
 
 
@@ -227,22 +264,26 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--ckpt", default=None, help="默认用 configs 里记的 labs 权重")
+    ap.add_argument("--ckpt", default=None, help="覆盖配置里的 checkpoint（单 seed 用）")
     ap.add_argument("--out", default=str(ROOT / "qif_runs"), help="ops/ 与 runs/ 的落点")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--calibrate", action="store_true")
     g.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--seeds", default=None,
+                    help="逗号分隔；默认取配置里的 seeds，否则 [权重里记的 seed]")
     ap.add_argument("--all-splits", action="store_true",
                     help="图像级任务把整个数据集合成一个域（跨域实验的口径）")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.config)
-    ckpt = Path(a.ckpt) if a.ckpt else ROOT / cfg.get(
-        "checkpoint", "labs/10-detection-train/artifacts/seed0/best.pt")
     out_dir = Path(a.out)
+    seeds = ([int(s) for s in a.seeds.split(",")] if a.seeds
+             else [int(s) for s in (cfg.get("seeds") or [0])])
+
     if a.calibrate:
-        return cmd_calibrate(cfg, ckpt, out_dir)
-    return cmd_eval_only(cfg, ckpt, out_dir, all_splits=a.all_splits)
+        # 标定用第一个 seed：阈值是「这个域」的属性，不是某一版权重的属性
+        return cmd_calibrate(cfg, checkpoint_for(cfg, seeds[0], a.ckpt), out_dir)
+    return cmd_eval_only(cfg, seeds, out_dir, ckpt_override=a.ckpt, all_splits=a.all_splits)
 
 
 if __name__ == "__main__":
