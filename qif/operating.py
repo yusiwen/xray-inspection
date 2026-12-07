@@ -93,6 +93,46 @@ def select(cands: list[OperatingPoint], rule: str | None = None) -> OperatingPoi
     raise KeyError(f"rule {rule!r} not among {[c.rule for c in cands]}")
 
 
+def from_detection_sweep(sweep: dict, *, domain: str, data_sha: str,
+                         budgets: tuple[float, ...] = (0.25, 0.5, 1.0),
+                         chosen_on: str = "valid") -> list[OperatingPoint]:
+    """Detection candidates come from the sweep, not from score quantiles.
+
+    Detection has no "negatives" to take a percentile of: every image may contain
+    several boxes, and a false positive is a box, not an image verdict. So the
+    budget is FPPI (false boxes per image) and the rule is the one `labs/10` uses:
+    highest recall among thresholds whose FPPI stays inside the budget.
+
+    Ties go to the *higher* threshold, matching the lab (it prefers the more
+    conservative of two equally good points).
+    """
+    thresholds = sweep["thresholds"]
+    if not thresholds:
+        raise UncalibratedDomain("empty sweep: no threshold can be calibrated from it")
+    out: list[OperatingPoint] = []
+    for budget in budgets:
+        best = None
+        for t, r, f in zip(thresholds, sweep["recall"], sweep["fppi"]):
+            if f > budget:
+                continue
+            if best is None or r > best[0] + 1e-9 or (abs(r - best[0]) <= 1e-9 and t > best[1]):
+                best = (r, t, f)
+        if best is None:      # 预算内无解：与 labs 一样取最低误报那一点，而不是静默失败
+            idx = min(range(len(thresholds)), key=lambda i: (sweep["fppi"][i], -sweep["recall"][i]))
+            out.append(OperatingPoint(
+                domain=domain, data_sha=data_sha, threshold=round(float(thresholds[idx]), 5),
+                budget=budget, chosen_on=chosen_on, rule=f"lowest_fppi@{budget}FPPI",
+                metrics_at_op={"recall": sweep["recall"][idx], "fppi": sweep["fppi"][idx]},
+                notes="预算内无解，取最低误报点"))
+            continue
+        out.append(OperatingPoint(
+            domain=domain, data_sha=data_sha, threshold=round(float(best[1]), 5),
+            budget=budget, chosen_on=chosen_on, rule=f"max_recall_within_budget@{budget}FPPI",
+            metrics_at_op={"recall": round(float(best[0]), 4),
+                           "fppi": round(float(best[2]), 4)}))
+    return out
+
+
 def save(op: OperatingPoint, path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

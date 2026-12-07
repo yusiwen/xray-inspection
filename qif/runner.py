@@ -48,11 +48,15 @@ def load_config(path: str | Path) -> dict:
     return d
 
 
-def build_adapter(cfg: dict, drop_unlabelled: bool = True):
+def build_adapter(cfg: dict, drop_unlabelled: bool | None = None):
     tax = taxonomy.load(ROOT / cfg["taxonomy"])
     root = (ROOT / cfg["root"]).resolve()
     cls = ADAPTERS[cfg["adapter"]]
     if cls is TireYolo:
+        # 默认 True（那 4 张缺 label 的图丢掉）；configs/tire.yaml 显式写 false 是为了
+        # 复现 labs 的枚举，好让门禁能对上书里的数字。
+        if drop_unlabelled is None:
+            drop_unlabelled = bool(cfg.get("drop_unlabelled", True))
         return cls(root, tax, drop_unlabelled=drop_unlabelled), tax
     return cls(root, tax), tax
 
@@ -85,7 +89,7 @@ def _scores_by_split(model, cfg, ad, tax, keys_by_split, device):
 
 def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
     ad, tax = build_adapter(cfg)
-    model, _ = load_model(ckpt, cfg)
+    model, blob = load_model(ckpt, cfg)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(torch.device(device))
     split_name = cfg["operating_point"].get("chosen_on", "valid")
@@ -113,14 +117,33 @@ def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
         print(f"  对照规则（预算内最低阈值）：{pick['thr_lowest']:.2f}")
         return 0
 
-    scores = _scores_by_split(model, cfg, ad, tax, {split_name: keys}, device)[split_name]
+    if ad.kind == "boxes":
+        class_ids = {name: idx for idx, name in tax.id_map.items()}
+        preds = predict(model, ad, keys, size=cfg.get("input", {}).get("size", 480), device=device)
+        gts = ground_truth(ad, keys, cfg.get("input", {}).get("size", 480), class_ids)
+        sw = det_eval.sweep(preds, gts, num_classes=int(blob["num_classes"]))
+        budget = float(cfg["operating_point"]["budget"])
+        cands = operating.from_detection_sweep(
+            sw, domain=f"{cfg['domain']}/{split_name}",
+            data_sha=ad.manifest(hash_files=False)["sha"],
+            budgets=tuple(sorted({0.25, budget, budget * 2})), chosen_on=split_name)
+        op = operating.select(cands, f"max_recall_within_budget@{budget}FPPI")
+        p = operating.save(op, out_dir / f"{cfg['domain']}.json")
+        print(f"标定完成：{cfg['domain']} 阈值 {op.threshold:.5f}（每图 {budget} 个假框预算，"
+              f"valid 召回 {op.metrics_at_op['recall']}）→ {p}")
+        for c in cands:
+            print(f"  候选 {c.rule:38} thr={c.threshold:.5f} 召回={c.metrics_at_op.get('recall')} "
+                  f"FPPI={c.metrics_at_op.get('fppi')}")
+        return 0
     if ad.kind == "image_level":
         pos_mask = np.array([not ad.sample(k).is_negative for k in keys])
     elif ad.kind == "mask":
         pos_mask = np.array([ad.is_defective(k) for k in keys])
-    else:  # boxes
-        raise SystemExit("框任务的标定需要检测器输出，P1 尚未接（见 PLAN-QIF §7）")
+    else:
+        raise SystemExit(f"不认识的标签制式 {ad.kind!r}")
 
+    # 只有图像级/掩膜才走分位数标定；检测在上面就走掉了
+    scores = _scores_by_split(model, cfg, ad, tax, {split_name: keys}, device)[split_name]
     cands = operating.candidates(scores[~pos_mask], scores[pos_mask],
                                  domain=f"{cfg['domain']}/{split_name}",
                                  data_sha=ad.manifest(hash_files=False)["sha"],

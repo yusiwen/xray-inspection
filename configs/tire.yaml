@@ -5,10 +5,14 @@ taxonomy: taxonomy/tire.yaml
 task: detection
 input: {size: 480, stride: 4}
 splits: {train: train, valid: valid, test: test}
+checkpoint: labs/10-detection-train/artifacts/seed0/best.pt
+# 复现 labs 的枚举（1142/382/381，把那 4 张缺 label 的图当成零框负样本）。
+# 正确的默认是 true（丢掉它们）——这里为了和书里的数字对齐才显式关掉。
+drop_unlabelled: false
 # 验收项：每图只报 1 框时的命中率。门槛的理由见第 19 章，不是反推出来的
 acceptance:
   one_box_per_image_recall: 0.50
 operating_point:
-  budget: 0.5
-  rule: quantile_of_negatives@5%
+  budget: 0.5          # 每图允许的假框数（FPPI）
+  rule: max_recall_within_budget@0.5FPPI
   chosen_on: valid

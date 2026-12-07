@@ -169,3 +169,36 @@ def test_segmentation_reproduces_published(name: str) -> None:
         f"{name} dice {r.metrics['dice']:.4f} != 书里 {want['dice']}"
     assert r.metrics["overkill"] == pytest.approx(want["overkill"], abs=1e-4), \
         f"{name} overkill {r.metrics['overkill']:.4f} != 书里 {want['overkill']}"
+
+
+def test_detection_calibration_matches_lab() -> None:
+    """标定也要复现：labs 在 valid 上选出 0.49291（每图 0.5 假框预算），我们得选出同一个点。
+
+    这条钉的是"工作点从哪来"，不是"模型多好"。评估器对了但选点规则错了，一样会在
+    生产里把阈值放到别的分布上——跨域那次就是这么静默失效的。
+    """
+    from qif import operating
+
+    ck = _ckpt(0)
+    if not ck.exists() or not DATA.exists():
+        pytest.skip("缺权重或数据")
+
+    tax = taxonomy.load(ROOT / "taxonomy/tire.yaml")
+    ad = TireYolo(DATA, tax, drop_unlabelled=False)
+    blob = torch.load(ck, map_location="cpu")
+    model = CenterNetLite(num_classes=blob["num_classes"], width=blob["width"])
+    model.load_state_dict(blob["model"])
+
+    size = blob["size"]
+    class_ids = {name: idx for idx, name in tax.id_map.items()}
+    keys = ad.splits()["valid"]
+    preds = predict(model, ad, keys, size=size,
+                    device="cuda" if torch.cuda.is_available() else "cpu")
+    gts = ground_truth(ad, keys, size, class_ids)
+    sw = qd.sweep(preds, gts, num_classes=blob["num_classes"])
+    cands = operating.from_detection_sweep(sw, domain="tire/valid", data_sha="0" * 64,
+                                          budgets=(0.25, 0.5, 1.0), chosen_on="valid")
+    op = operating.select(cands, "max_recall_within_budget@0.5FPPI")
+    assert op.threshold == pytest.approx(0.49291, abs=1e-5), \
+        f"选点 {op.threshold} != labs 的 0.49291"
+    assert op.metrics_at_op["recall"] == pytest.approx(0.084, abs=1e-3)

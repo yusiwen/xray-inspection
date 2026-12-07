@@ -57,7 +57,7 @@ Skipping step 4 means the evaluation will not start. That is the design.
 
 | task | metric set | calibration |
 |---|---|---|
-| `detection` | mAP@0.5, recall@fixed FPPI, one-box-per-image | threshold from a detection sweep (not wired in P1; tyre runs use the lab's) |
+| `detection` | mAP@0.5, recall@fixed FPPI, one-box-per-image | `max_recall_within_budget@<n>FPPI` from a sweep on the chosen split |
 | `image_level` | AUC, recall at fixed false-alarm budgets | quantile of negatives, several rules kept |
 | `segmentation` | Dice, IoU, image recall, overkill, width error | `max_dice_within_budget`, plus the budget-lowest variant for comparison |
 
@@ -72,8 +72,6 @@ field exists so the choice is visible, not so it can be forgotten.
   the labs, which is deliberate — the labs are the teaching artifact.
 - No model registry, no service, no UI. See `PLAN-QIF.md` §1.2 for the list of
   things deliberately not built.
-- No detection calibration path: `--calibrate` covers image-level and
-  segmentation; the tyre detector still uses the threshold its lab selected.
 
 ## Tests
 
