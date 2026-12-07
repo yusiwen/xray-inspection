@@ -79,6 +79,7 @@ def predict(model, adapter: Adapter, keys: Sequence[str], *, size: int = 480,
     return preds
 
 
+@torch.no_grad()
 def infer_positive_scores(model, adapter: Adapter, keys: Iterable[str], *,
                           size: int = 480, device: str = "cuda",
                           batch_size: int = 16) -> np.ndarray:

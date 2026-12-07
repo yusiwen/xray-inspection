@@ -1,0 +1,14 @@
+domain: tire
+adapter: tire_yolo
+root: data/interim
+taxonomy: taxonomy/tire.yaml
+task: detection
+input: {size: 480, stride: 4}
+splits: {train: train, valid: valid, test: test}
+# 验收项：每图只报 1 框时的命中率。门槛的理由见第 19 章，不是反推出来的
+acceptance:
+  one_box_per_image_recall: 0.50
+operating_point:
+  budget: 0.5
+  rule: quantile_of_negatives@5%
+  chosen_on: valid

@@ -1,0 +1,13 @@
+domain: ksdd2
+adapter: ksdd2_mask
+root: data/interim/ksdd2
+taxonomy: taxonomy/ksdd2.yaml
+task: image_level      # P1 只做图像级判别；像素级分割在 P1 余项里（见 PLAN-QIF §7 T6）
+input: {size: 480}
+splits: {train: train, test: test}
+acceptance:
+  auc: 0.70
+operating_point:
+  budget: 0.05
+  rule: quantile_of_negatives@5%
+  chosen_on: test        # KSDD2 无独立 valid，标定即评估，报告里必须写明
