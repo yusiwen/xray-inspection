@@ -24,7 +24,7 @@
 ## 二、怎么自己验一遍
 
 ```bash
-cd ~/git/tire-xray-book
+cd ~/git/xray-inspection
 bash scripts/verify.sh                    # 四步：门禁自测 → 质量门禁 → 结构检查 → 构建
 python3 scripts/chars.py                  # 每章正文汉字数，逐章是否在 3000–4300
 python3 scripts/crosscheck.py             # 跨章一致性：尺寸写法、章号、占位符、B 类误用

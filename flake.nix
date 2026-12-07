@@ -1,5 +1,5 @@
 {
-  description = "tire-xray-book - 轮胎 X 光缺陷检测：从零到上线, built with mdBook";
+  description = "xray-inspection - 轮胎 X 光质检教程与通用框架（xray inspection book + qif）, built with mdBook";
 
   inputs = {
     # nixos-unstable is required for mdBook >= 0.5: its book.toml uses
@@ -60,7 +60,7 @@
         in
         {
           default = pkgs.stdenvNoCC.mkDerivation {
-            pname = "tire-xray-book";
+            pname = "xray-inspection";
             version = "unstable";
             inherit src;
             nativeBuildInputs = [ pkgs.mdbook ];
