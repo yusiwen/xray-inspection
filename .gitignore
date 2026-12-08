@@ -17,3 +17,5 @@ labs/11-segmentation-train/*.pt
 
 # 本地运行产物（证据包、标定结果），不进库
 tmp/
+# qif.runner 的默认 --out（工作点、记忆库、证据包都是本机产物）
+qif_runs/

@@ -43,11 +43,55 @@ bash scripts/verify.sh
 src/            书的正文：36 章 + 10 附录，SUMMARY.md 是唯一目录
 labs/           16 个 Lab，一个主题一个目录，正文代码块与这里逐行一致
 qif/            通用质检框架：schema、taxonomy、adapters、evaluate、operating、evidence、runner
-configs/        三份配置：轮胎、焊缝、表面缺陷
-taxonomy/       三份检查项声明：类型、类名、标签粒度、指标
+configs/        五份配置：轮胎（检测）、焊缝（图像级）、焊缝+PatchCore、KSDD2（分割）、电池（量尺寸）
+taxonomy/       四份检查项声明：类型、类名、标签粒度、指标
 facts/          外部数字与许可的登记表（正文里的 {R1} 指这里）
 scripts/        门禁、探针、字数、多 seed 汇总、Lab 冒烟
 ```
+
+## 框架怎么用（qif）
+
+框架**不带训练**。它假定你已经有权重（或者一条规则检测器）和一份已经标好的数据，
+然后回答三件事：这个域的工作点定在哪、定在别的域会不会翻车、这次的判定能不能被复核。
+
+一条命令一个动作，可选的值只有 `--config`：
+
+```bash
+env -u PYTHONPATH .venv/bin/python -m qif.runner --config configs/tire.yaml --calibrate
+env -u PYTHONPATH .venv/bin/python -m qif.runner --config configs/tire.yaml --eval-only
+env -u PYTHONPATH .venv/bin/python -m qif.runner --config configs/tire.yaml --eval-only --seeds 0,1,2
+```
+
+`--calibrate` 在配置里 `chosen_on` 指定的 split（默认 valid）上扫候选规则，选出工作点，
+**把落选的也一起写下来**；`--eval-only` 只在 test 上跑，写证据包并自校验。
+
+产物（`--out` 默认 `qif_runs/`，已 gitignore）：
+
+| 文件 | 内容 |
+|---|---|
+| `qif_runs/<域>.json` | 选中的工作点：阈值、规则、预算、数据哈希、选点时的指标 |
+| `qif_runs/<域>.candidates.json` | 全部候选规则的对比，含基准与每条相对基准的差 |
+| `qif_runs/banks/<域>.npz` | PatchCore 的记忆库 + 它用了哪几张正常图 + 建库时的数据哈希 |
+| `qif_runs/runs/<时间戳>/run.json` | 证据包：git sha、环境指纹、数据哈希、每种子结果、聚合、验收判定、产物 sha256 |
+
+**三次拒绝都是设计**，不是没写完：
+
+1. 没有对应域与数据哈希的工作点 → 拒绝评估（阈值跨域搬过来会产出一份全是 PASS 的报告）；
+2. 候选规则只有一条 → 拒绝（没量过替代方案，选的不是工作点，是偏好）；
+3. PatchCore 的记忆库记着另一版数据 → 拒绝打分（库对不上数据，分数就属于另一个数据集）。
+
+四个域各一条命令：
+
+| 域 | task | 前置 |
+|---|---|---|
+| `tire` | 检测 | 三个 checkpoint（`labs/10-detection-train/artifacts/`）+ `data/interim/` |
+| `weld` | 图像级 | 同一个检测器的热力图峰值，不要新权重 |
+| `weld_patchcore` | 图像级 | 无权重；`--calibrate` 会用 training 里的 NoDifetto 建记忆库 |
+| `ksdd2` | 分割 | `labs/11-segmentation-train/artifacts/best.pt` + KSDD2 |
+| `battery` | 量尺寸 | 无权重（规则检测器）+ 18650 切片 |
+
+**它不做的事**：训练（在 `labs/`）、单图判定（今天只有整份测试集的评估入口）、
+服务化、复核界面。后三件等第二个真实客户——理由见 [PLAN-QIF.md](PLAN-QIF.md) §10。
 
 ## 验证
 
