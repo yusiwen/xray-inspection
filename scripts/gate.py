@@ -40,6 +40,8 @@ Exit:   0 clean, 1 defects found
 
 from __future__ import annotations
 
+import hashlib
+import json
 import datetime as dt
 import re
 import subprocess
@@ -302,6 +304,59 @@ def check_page_links(root: Path) -> list[str]:
     return bad[:20] + ([f"... and {len(bad) - 20} more link findings"] if len(bad) > 20 else [])
 
 
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_figures(root: Path) -> list[str]:
+    """正文引用的真实图像必须能追到来源：在 manifest 里、sha256 对得上、图注带引用标记。
+
+    二进制文件不能 diff，所以「这张图是从哪张原图怎么裁的」只能靠
+    `scripts/figures.py` 与 `src/figures/manifest.json` 保存。这条检查防的是三件事：
+    图被换掉没人知道、图被手工截了一张塞进来、图注里没有数据来源（读者无法回查原图）。
+    """
+    man_path = root / "src" / "figures" / "manifest.json"
+    # 没有 manifest 也要往下查：图存在却查不到来源，和文件缺失是两种不同的错
+    manifest = {}
+    referenced: set[str] = set()
+    if man_path.exists():
+        manifest = {f["name"]: f for f in json.loads(man_path.read_text(encoding="utf-8"))["figures"]}
+    bad: list[str] = []
+    for p in md_files(root):
+        if p.suffix != ".md" or p.name == "SUMMARY.md":
+            continue
+        rel = p.relative_to(root)
+        lines = strip_code(p.read_text(encoding="utf-8")).splitlines()
+        for i, line in enumerate(lines, 1):
+            for m in re.finditer(r"!\[[^\]]*\]\(([^)\s]+\.png)\)", line):
+                target = m.group(1)
+                path = (p.parent / target).resolve()
+                name = path.name
+                if not path.exists():
+                    bad.append(f"{rel}:{i}: figure missing: {target}")
+                    continue
+                entry = manifest.get(name)
+                if entry is None:
+                    bad.append(f"{rel}:{i}: {name} 不在 src/figures/manifest.json（用 scripts/figures.py 生成）")
+                    continue
+                if _sha256(path) != entry["sha256"]:
+                    bad.append(f"{rel}:{i}: {name} 与 manifest 的 sha256 不一致——图被改过或换过")
+                    continue
+                caption = next((l for l in lines[i:] if l.strip()), "")
+                if "{R" not in caption:
+                    bad.append(f"{rel}:{i}: {name} 的图注缺少来源标记 {{Rn}}")
+                referenced.add(name)
+    # 生成了却没人用的图同样是缺陷：manifest 会慢慢变成垃圾场
+    unused = sorted(set(manifest) - referenced)
+    for name in unused:
+        bad.append(f"src/figures/manifest.json: {name} 已生成但正文没有引用")
+    return bad[:20] + ([f"... and {len(bad) - 20} more figure findings"] if len(bad) > 20 else [])
+
+
 def check_all(root: Path) -> list[str]:
     refs, bad = check_refs(root)
     bad += check_numbers(root, refs)
@@ -311,6 +366,7 @@ def check_all(root: Path) -> list[str]:
     bad += check_tables(root)
     bad += check_summary_links(root)
     bad += check_page_links(root)
+    bad += check_figures(root)
     return bad
 
 
@@ -375,6 +431,9 @@ def selftest() -> int:
          page_body="# 第 1 章 · 测试\n\n| a | b |\n|---|---|\n| 1905 张 | x | y |{R1}\n")
     case("summary link dangling", "link target missing", page_body="# 第 1 章 · 测试\n\n- [ ] 1905 张{R1}。\n")
     # 分部分首页写错过的那一类：链接按书根写，但页面在自己的目录里
+    case("figure without manifest entry", "figure missing",
+         page_body="# 第 1 章 · 测试\n\n> - **状态**: 大纲 —\n\n## 要点\n\n"
+                   "- [ ] 规模 1905 张{R1}。\n\n![图 1-1 · 一张图](../figures/none.png)\n\n图 1-1 · 说明{R1}。\n")
     case("link relative to the book root", "link target resolves nowhere",
          page_body="# 第 1 章 · 测试\n\n> - **状态**: 大纲 —\n\n## 要点\n\n"
                    "- [ ] 见[下一章](01-a/index.md)，规模 1905 张{R1}。\n")

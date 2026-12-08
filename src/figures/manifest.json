@@ -1,0 +1,297 @@
+{
+ "generated_by": "scripts/figures.py",
+ "font": {
+  "path": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+  "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a"
+ },
+ "figures": [
+  {
+   "name": "02-first-tire-scan.png",
+   "sha256": "2bb6927cef387e80732853bf5aafc59f525b6ba9a7e45bb57e2ba8937353b153",
+   "bytes": 147152,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "第一张真实轮胎 X 光片，原尺寸，未裁未标注",
+   "params": {
+    "sample": "test/00176-224",
+    "split": "test"
+   }
+  },
+  {
+   "name": "03-cord-texture-zoom.png",
+   "sha256": "9d2f198b4033d217d996a50b8ddaf4183ebf04d9ec8f45dc258fcd1d83152803",
+   "bytes": 188949,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "左：原图与取块位置；右：取块最近邻放大 4 倍，只看纹理，不代表更高分辨率",
+   "params": {
+    "sample": "test/00176-224",
+    "crop": [
+     180,
+     180,
+     120,
+     120
+    ],
+    "zoom": 4,
+    "interpolation": "nearest"
+   }
+  },
+  {
+   "name": "04-defect-families.png",
+   "sha256": "00ceffcc50df3cc8b28f36c1bfaacf484caa53c2c8bf145d3be86217d05c051e",
+   "bytes": 290079,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "四类标注缺陷各一张真实图，绿框来自数据集标注（每图 1 框）",
+   "params": {
+    "samples": {
+     "open": "test/13663-8",
+     "cords_defects": "test/00176-224",
+     "impurity": "test/00522",
+     "belt_cuobian": "test/01660-773"
+    },
+    "split": "test"
+   }
+  },
+  {
+   "name": "05-three-geometries.png",
+   "sha256": "cc1225ae058c60d33857e029d9f77fbab7787a59c75a71f810347c5c958b07e6",
+   "bytes": 244716,
+   "refs": [
+    "R1",
+    "R14",
+    "R15"
+   ],
+   "native": "480x480 / 227x227 / 1024x1024",
+   "note": "三种成像几何并置：条带展开、平板裁块、极坐标展开（行角度、列半径）",
+   "params": {
+    "tyre": "test/00176-224",
+    "weld": "RRT-13R_Img2_A80_S2_[6][43].png",
+    "cell": "J8043_LIMA_MH1_3200mAh_207_S2000MGGO7_z0147",
+    "weld_choice": "max grey std among first 200 testing crops"
+   }
+  },
+  {
+   "name": "06-window-levels.png",
+   "sha256": "dc31c4b9f75f1614abb1705c584821266c76f279ce0a18fa313397fb3e2652ab",
+   "bytes": 266632,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "同一张图三种窗宽：显示变了，像素里的信息没变，厚度更不能从灰度直接读",
+   "params": {
+    "sample": "test/00176-224",
+    "percentile": [
+     2,
+     98
+    ],
+    "windows": [
+     1.0,
+     0.45,
+     0.18
+    ],
+    "method": "linear clip to 0..255"
+   }
+  },
+  {
+   "name": "07-abc-coverage.png",
+   "sha256": "efff16b5831ff7ee70c3d2a1de95baa0662d30a071ab9bd24672c8950f81b5ff",
+   "bytes": 295884,
+   "refs": [
+    "R1",
+    "R15"
+   ],
+   "native": "480x480 / 1024x1024",
+   "note": "A 类有真实标注；B 类可量（绿线为标签线位置）；C 类的层在电池展开图上可见却无缺陷标注",
+   "params": {
+    "a": "test/00176-224",
+    "b": "J8043_LIMA_MH1_3200mAh_207_S2000MGGO7_z0147",
+    "band_cols": [
+     180,
+     420
+    ],
+    "zoom": 2
+   }
+  },
+  {
+   "name": "09-bit-depth.png",
+   "sha256": "ceb5cef58a9d7eabff33abd1cf86f46f6ab5bc48ba9f88222ae0584a4aedc3dd",
+   "bytes": 73144,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "真实 8 bit 图重量化到 8/6/4 bit，200x200 取块最近邻放大 2 倍；原始数据没有更高位深可供对照",
+   "params": {
+    "sample": "test/00176-224",
+    "crop": [
+     160,
+     140,
+     200,
+     200
+    ],
+    "bits": [
+     8,
+     6,
+     4
+    ],
+    "zoom": 2
+   }
+  },
+  {
+   "name": "11-cord-spectrum.png",
+   "sha256": "3c9e46b7a9487c730532239fff0896c27fa284123352d126b1ae0879700dfc1e",
+   "bytes": 124508,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "左：真实取块；右：对数幅度谱，白圈为主峰——周期与角度就是能直接从频谱读出的两个数",
+   "params": {
+    "sample": "test/00176-224",
+    "crop": [
+     160,
+     160,
+     192
+    ],
+    "window": "hann",
+    "peak": {
+     "period_px": 6.85,
+     "angle_deg": -88.0
+    }
+   }
+  },
+  {
+   "name": "12-subpixel-fit.png",
+   "sha256": "57524aaa39344981d5c61d7e88f0629c5bc82cbd8693cf0515cf72ed5eedd145",
+   "bytes": 30932,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "上：真实图里跨过标注框左边的一行；下：这 50 列的灰度剖面与 50% 交点——亚像素定位的对象就是这条曲线",
+   "params": {
+    "sample": "test/00176-224",
+    "row": 358,
+    "x_start": 2,
+    "width": 50,
+    "threshold": "50% of local min..max",
+    "crossing_col": 42.3
+   }
+  },
+  {
+   "name": "19-predictions.png",
+   "sha256": "1d7bb81be7167fed5e358fc988771c2aeeeef500cb0cf26ed4930eab6b2a3385",
+   "bytes": 151236,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "真实检测器在 Lab 10 工作点上的输出：绿为命中、红为假框、橙为漏检；这张图上标注没被命中",
+   "params": {
+    "sample": "test/00176-224",
+    "checkpoint": "labs/10-detection-train/artifacts/seed0/best.pt",
+    "threshold": 0.50805,
+    "iou": 0.5,
+    "size": 480,
+    "tp": 0,
+    "fp": 0,
+    "fn": 1
+   }
+  },
+  {
+   "name": "20-mask-overlay.png",
+   "sha256": "01ae30b48046819e7d00b8d118b73595655ec6740599ab08c644378e7d4e7ea2",
+   "bytes": 194567,
+   "refs": [
+    "R5"
+   ],
+   "native": "227x624",
+   "note": "KSDD2 真实图上的标注轮廓与 U-Net 预测轮廓（显示：1–99 百分位拉伸后转灰度，只为看清轮廓）；两条线不重合的地方就是误差",
+   "params": {
+    "sample": "test/20042",
+    "checkpoint": "labs/11-segmentation-train/artifacts/best.pt",
+    "threshold": 0.5,
+    "dice": 0.4396,
+    "display": "percentile stretch 1-99, shown in grey"
+   }
+  },
+  {
+   "name": "21-cord-phase.png",
+   "sha256": "40e87a51ca6164407b790ef79506ee167fe1caa815a6994c79e4ac3a510d9377",
+   "bytes": 32876,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "两张不同轮胎的同尺度取块：帘线相位在合格品之间本来就是随机的，所以相位不能当特征",
+   "params": {
+    "samples": [
+     "test/00176-224",
+     "test/00207-88"
+    ],
+    "crop": [
+     200,
+     200,
+     120,
+     120
+    ],
+    "zoom": 3
+   }
+  },
+  {
+   "name": "28-winding-two-families.png",
+   "sha256": "d3d7405275375e73971bb1c6c3d1a4dbbf628acb956b0d2eebab7cc48de6ec54",
+   "bytes": 147630,
+   "refs": [
+    "R15"
+   ],
+   "native": "1024x1024",
+   "note": "同一行：上为标注线（每条绕组里较暗的铜箔），下为检测器取到的两族位置，红族整体偏移半个间距",
+   "params": {
+    "sample": "J8043_LIMA_MH1_3200mAh_207_S2000MGGO7_z0147",
+    "row": 512,
+    "band": [
+     452,
+     572
+    ],
+    "prominence": 0.005,
+    "weak": [
+     111.0,
+     149.0,
+     229.0,
+     266.0,
+     306.0,
+     345.0,
+     385.0,
+     423.0,
+     462.0,
+     501.0,
+     539.0,
+     579.0
+    ],
+    "strong": [
+     249.0,
+     287.0,
+     330.0,
+     368.0,
+     405.0,
+     444.0,
+     478.0,
+     519.0,
+     556.0,
+     595.0,
+     639.0,
+     679.0
+    ]
+   }
+  }
+ ]
+}
