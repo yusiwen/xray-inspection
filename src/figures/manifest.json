@@ -187,6 +187,31 @@
    }
   },
   {
+   "name": "16-tile-crossing.png",
+   "sha256": "7d2e5255d07fc85d066fdc9c227e325128b54eb34c292e3079b710b66a75957d",
+   "bytes": 157869,
+   "refs": [
+    "R1"
+   ],
+   "native": "480x480",
+   "note": "一个真实缺陷横跨两块切片，两块各自只看到一部分（tile 224 / stride 168 为 480 px 公开图的缩尺示例）",
+   "params": {
+    "sample": "test/03482-217",
+    "tile": 224,
+    "stride": 168,
+    "ioa": [
+     0.797,
+     0.762
+    ],
+    "box": [
+     221.1,
+     37.7,
+     392.9,
+     78.3
+    ]
+   }
+  },
+  {
    "name": "19-predictions.png",
    "sha256": "1d7bb81be7167fed5e358fc988771c2aeeeef500cb0cf26ed4930eab6b2a3385",
    "bytes": 151236,

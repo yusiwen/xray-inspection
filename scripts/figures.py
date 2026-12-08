@@ -646,6 +646,91 @@ def fig_28_winding() -> list[dict]:
                           "strong": [round(float(x), 1) for x in strong[:12]]})]
 
 
+def fig_16_tile_crossing() -> list[dict]:
+    """第 16 章：一个真实缺陷横跨两块切片，两块各自只看到一部分。
+
+    公开图只有 480 px，放不下书里 512 的块，所以整条链按同一比例缩到
+    tile 224 / stride 168（重叠 56，仍是 25%），起点算法与 labs/09 的
+    `starts()` 一致：块数按 stride 定，均匀摊开。图注写明这是缩尺示例。
+    """
+    ad = _tyre()
+    TILE, STRIDE = 224, 168
+    W = H = 480
+
+    def starts(length: int) -> list[int]:
+        if length <= TILE:
+            return [0]
+        n = int(np.ceil((length - TILE) / STRIDE)) + 1
+        return [int(round(i * (length - TILE) / (n - 1))) for i in range(n)]
+
+    def ioa(x1, y1, x2, y2, tile) -> float:
+        tx1, ty1, tx2, ty2 = tile
+        iw = max(0.0, min(x2, tx2) - max(x1, tx1))
+        ih = max(0.0, min(y2, ty2) - max(y1, ty1))
+        area = max(1e-6, (x2 - x1) * (y2 - y1))
+        return iw * ih / area
+
+    xs, ys = starts(W), starts(H)
+    tiles = [(x, y, x + TILE, y + TILE) for y in ys for x in xs]
+
+    # 选样与选块都确定性：按 key 排序，取第一个「框被竖直网格线切过」的样本
+    key = best = None
+    for k in ad.splits()["test"][:200]:
+        s = ad.sample(k)
+        if s.image.width != W:
+            continue
+        for b in s.boxes:
+            x1, y1, x2, y2 = b.x1 * W, b.y1 * H, b.x2 * W, b.y2 * H
+            bw, bh = x2 - x1, y2 - y1
+            # 要一块「紧凑」的缺陷：横贯整幅的长条框跨不跨块没意义
+            if not (0.03 * W < bw < 0.45 * W and 0.03 * H < bh < 0.45 * H):
+                continue
+            if any(x1 + 3 < tx < x2 - 3 for tx in xs[1:]):
+                pair = sorted(
+                    ((ioa(x1, y1, x2, y2, tl), tl) for tl in tiles
+                     if 0.2 < ioa(x1, y1, x2, y2, tl) < 0.8),
+                    key=lambda t: -t[0],
+                )[:2]
+                if len(pair) == 2:
+                    key, best = k, (b, (x1, y1, x2, y2), pair)
+                    break
+        if key:
+            break
+    if key is None:
+        raise SystemExit("没有找到跨切片的标注框（第 16 章那张图）")
+
+    box, xyxy, pair = best
+    img = _tyre_image(ad, key)
+    full = _rgb(img)
+    for tl in tiles:                                  # 全部网格：细灰线
+        cv2.rectangle(full, (tl[0], tl[1]), (tl[2] - 1, tl[3] - 1), _bgr((200, 200, 200)), 1)
+    for _, tl in pair:                                # 两块只看到一部分的块
+        cv2.rectangle(full, (tl[0], tl[1]), (tl[2] - 1, tl[3] - 1), _bgr(ORANGE), 2)
+    x1, y1, x2, y2 = [int(round(v)) for v in xyxy]
+    cv2.rectangle(full, (x1, y1), (x2, y2), _bgr(GREEN), 2)
+    lx, ly = min(x1 + 2, W - 40), (y1 - 20 if y1 > 26 else y1 + 2)
+    cv2.rectangle(full, (lx - 3, ly - 2), (lx + 34, ly + 18), (255, 255, 255), -1)
+    _text(full, "缺陷", (lx, ly), 14, GREEN)
+    panels = [_panel(full, "原图 480×480", f"tile 224 / stride 168（重叠 56），共 {len(tiles)} 块")]
+
+    for i, (val, tl) in enumerate(pair):
+        crop = np.array(img[tl[1]:tl[3], tl[0]:tl[2]], dtype=np.uint8)
+        rgb = _rgb(crop)
+        lx1, ly1 = max(0, x1 - tl[0]), max(0, y1 - tl[1])
+        lx2 = min(TILE - 1, x2 - tl[0])
+        ly2 = min(TILE - 1, y2 - tl[1])
+        cv2.rectangle(rgb, (lx1, ly1), (lx2, ly2), _bgr(GREEN), 2)
+        panels.append(_panel(rgb, f"块 {'AB'[i]} · 这块含缺陷的 {val:.0%}", "框的其余部分在另一块里"))
+
+    panels = _uniform([_fit(x, 320) for x in panels])
+    grid = _hstack(panels)
+    return [_save("16-tile-crossing.png", grid, refs=["R1"], native="480x480",
+                  note="一个真实缺陷横跨两块切片，两块各自只看到一部分（tile 224 / stride 168 为 480 px 公开图的缩尺示例）",
+                  params={"sample": key, "tile": TILE, "stride": STRIDE,
+                          "ioa": [round(v, 3) for v, _ in pair],
+                          "box": [round(v, 1) for v in xyxy]})]
+
+
 FIGURES = {
     "02": fig_02_first_scan,
     "03": fig_03_cord_texture,
@@ -656,6 +741,7 @@ FIGURES = {
     "09": fig_09_bit_depth,
     "11": fig_11_cord_spectrum,
     "12": fig_12_subpixel_fit,
+    "16": fig_16_tile_crossing,
     "19": fig_19_predictions,
     "20": fig_20_mask_overlay,
     "21": fig_21_cord_phase,
