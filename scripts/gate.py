@@ -263,6 +263,45 @@ def check_summary_links(root: Path) -> list[str]:
     return bad
 
 
+def check_page_links(root: Path) -> list[str]:
+    """页内相对链接必须相对这一页自己的目录解析得到。
+
+    这条规矩的由来是一次真实的坏页面：分部分首页写在 `src/part2-.../index.md`，
+    里面的章节链接却按书根写（`09-digital-image-and-levels/index.md`）。mdBook 照
+    源文件原样输出，于是浏览器请求 `part2-.../09-.../index.html`，落进 404。
+    34 个链接、7 个分部分页，全都没人发现——因为它们既不在 SUMMARY 里，也不是
+    「链接目标不存在」，而是「相对谁不存在」。
+
+    SUMMARY.md 不在此列：它的链接本来就相对 `src/`。
+    """
+    bad: list[str] = []
+    for p in md_files(root):
+        if p.name == "SUMMARY.md" or p.suffix != ".md":
+            continue
+        rel = p.relative_to(root)
+        if rel.parts[0] != "src":
+            continue
+        text = strip_code(p.read_text(encoding="utf-8"))
+        for i, line in enumerate(text.splitlines(), 1):
+            for m in re.finditer(r"\]\(([^)\s]+)\)", line):
+                target = m.group(1)
+                if target.startswith(("http://", "https://", "mailto:", "#", "/")):
+                    continue
+                path = target.split("#", 1)[0].split("?", 1)[0]
+                if not path:
+                    continue
+                resolved = (p.parent / path)
+                if path.endswith("/"):
+                    resolved = resolved / "index.md"
+                if not resolved.exists():
+                    hint = ""
+                    rootward = root / "src" / path
+                    if rootward.exists():
+                        hint = f" — 目标相对书根存在，这里应写 ../{path}"
+                    bad.append(f"{rel}:{i}: link target resolves nowhere: {target}{hint}")
+    return bad[:20] + ([f"... and {len(bad) - 20} more link findings"] if len(bad) > 20 else [])
+
+
 def check_all(root: Path) -> list[str]:
     refs, bad = check_refs(root)
     bad += check_numbers(root, refs)
@@ -271,6 +310,7 @@ def check_all(root: Path) -> list[str]:
     bad += check_charset(root)
     bad += check_tables(root)
     bad += check_summary_links(root)
+    bad += check_page_links(root)
     return bad
 
 
@@ -334,6 +374,10 @@ def selftest() -> int:
     case("table pipe mismatch", "table row has 4 pipes, header has 3",
          page_body="# 第 1 章 · 测试\n\n| a | b |\n|---|---|\n| 1905 张 | x | y |{R1}\n")
     case("summary link dangling", "link target missing", page_body="# 第 1 章 · 测试\n\n- [ ] 1905 张{R1}。\n")
+    # 分部分首页写错过的那一类：链接按书根写，但页面在自己的目录里
+    case("link relative to the book root", "link target resolves nowhere",
+         page_body="# 第 1 章 · 测试\n\n> - **状态**: 大纲 —\n\n## 要点\n\n"
+                   "- [ ] 见[下一章](01-a/index.md)，规模 1905 张{R1}。\n")
 
     failures = 0
     for name, expect, kw in cases:

@@ -15,11 +15,11 @@
 
 ## 章节
 
-- [第 32 章 · 部署与节拍：把延迟算清楚](32-deployment-and-latency/index.md) — 能给出一个延迟预算表，并为目标节拍选对硬件与优化手段
-- [第 33 章 · 集成、故障安全与旁路](33-integration-fail-safe/index.md) — 能设计一套和 PLC/MES 对接的方案，并明确系统挂了的时候产线怎么走
-- [第 34 章 · 上线策略：阴影、分级、放量](34-rollout-strategy/index.md) — 能写一份分阶段上线方案，每阶段都有可退出的条件和可回滚的动作
-- [第 35 章 · 漂移、巡检与长期维护](35-drift-and-maintenance/index.md) — 能设计一套漂移监控与迭代节奏，让系统在两年后仍然可信
-- [第 36 章 · 项目、合同与竞争定位](36-project-contract-competition/index.md) — 能把技术方案翻译成一份可签的验收条款，并判断这个项目该自研还是采购
+- [第 32 章 · 部署与节拍：把延迟算清楚](../32-deployment-and-latency/index.md) — 能给出一个延迟预算表，并为目标节拍选对硬件与优化手段
+- [第 33 章 · 集成、故障安全与旁路](../33-integration-fail-safe/index.md) — 能设计一套和 PLC/MES 对接的方案，并明确系统挂了的时候产线怎么走
+- [第 34 章 · 上线策略：阴影、分级、放量](../34-rollout-strategy/index.md) — 能写一份分阶段上线方案，每阶段都有可退出的条件和可回滚的动作
+- [第 35 章 · 漂移、巡检与长期维护](../35-drift-and-maintenance/index.md) — 能设计一套漂移监控与迭代节奏，让系统在两年后仍然可信
+- [第 36 章 · 项目、合同与竞争定位](../36-project-contract-competition/index.md) — 能把技术方案翻译成一份可签的验收条款，并判断这个项目该自研还是采购
 
 ## 这一段最可能卡住的地方
 
