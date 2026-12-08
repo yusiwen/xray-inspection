@@ -7,11 +7,11 @@
 | 项 | 数量 | 怎么数出来的 |
 |---|---|---|
 | 章 | 36 章 / 8 部分 | `python3 scripts/probe.py` |
-| 正文 | **150,261 汉字** | 同上，只数正文段落，不含清单/表格/代码 |
-| 篇幅分布 | 21 章标准区（3000–4300），15 章加深区（4300–5019），0 章超上限 | `python3 scripts/chars.py` |
-| 表 | 137 张 | 数表格分隔行，逐页相加 |
+| 正文 | **157,850 汉字** | 同上，只数正文段落，不含清单/表格/代码 |
+| 篇幅分布 | 17 章标准区（3000–4300），19 章加深区（4300–5712），0 章超上限 | `python3 scripts/chars.py` |
+| 表 | 138 张 | 数表格分隔行，逐页相加 |
 | 代码块 | 172 个围栏（86 段） | `grep -ho '^```'` |
-| 图 | 20 张（7 张内联 SVG + 13 张真实数据图，后者由 `scripts/figures.py` 重建、`src/figures/manifest.json` 记 sha256） | `grep -c "<svg"` + `ls src/figures/*.png` |
+| 图 | 26 张（13 张内联 SVG + 13 张真实数据图，后者由 `scripts/figures.py` 重建、`src/figures/manifest.json` 记 sha256） | `grep -c "<svg"` + `ls src/figures/*.png` |
 | Lab | 16 个（16 章各一个），17 个可执行脚本 | `python3 scripts/labs_smoke.py` |
 | 附录 | 10 页（A–I） | `ls src/appendix/*.md` |
 | 外部引用 | 16 条来源，全部带核验日期 | `grep -c 'kind = ' facts/refs.toml` |

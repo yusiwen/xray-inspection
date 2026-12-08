@@ -1,6 +1,6 @@
 # 第 12 章 · 形态学、骨架化与亚像素测量
 
-> - **状态**: 已复核 — 冷读挑过 11 处，其中 10 处改动正文（自适应阈值理论值多乘了 2、SE 尺寸与开运算反例的机制写错、整像素误差上界按一条边算、误差预算 0.02 应为 0.03、要点 5 的 C=5 与要点 1 的实测冲突、Lab 6 高噪声段补成 10 个种子）；补写 2026-12-08（增加第二、第三工件对照）
+> - **状态**: 已复核 — 冷读挑过 11 处，其中 10 处改动正文（自适应阈值理论值多乘了 2、SE 尺寸与开运算反例的机制写错、整像素误差上界按一条边算、误差预算 0.02 应为 0.03、要点 5 的 C=5 与要点 1 的实测冲突、Lab 6 高噪声段补成 10 个种子）；补写 2026-12-08（增加第二、第三工件对照）；扩写 2026-12-08（补原理层：给零基础读者的推导与手算）
 > - **读者起点**: 会二值化
 > - **读完能做什么**: 能量出一条带误差预算的测量流水线（宽度、间距、偏移），并说明每一步的误差来源
 > - **计划篇幅**: 约 3600 字（计划值，非实测）
@@ -13,6 +13,12 @@
 难点不在“怎么量”，在“量出来的数凭什么可信”。一条 4 mm 的搭接，用整像素方法测出 3.94 mm，用亚像素方法测出 4.00 mm——两个数都“看起来”对，差别是 0.06 mm，而公差可能是 0.3 mm。如果你不知道这个偏差从哪来、量级多少，你就没法回答客户那句“你的系统准不准”。所以本章的产出不是一条流水线，是**一条带误差预算的流水线**：每个环节贡献多少不确定度，写在一张表里，加起来和公差比。
 
 三件事按顺序讲：先把灰度变成区域（阈值），再把区域变成形状（形态学、骨架），最后把形状变成数（亚像素）。每一节都给一个“你会看到的错误”，因为这三步的错误都不会报错。
+
+**阈值把灰度变成「是/不是」。** 之后所有几何量都从这张二值图长出来：面积是数点，宽度是两列坐标相减，线状物是骨架。阈值错一步，后面每一步都在错的形状上算准——误差不报错，只进预算。
+
+**形态学是拿一个小形状去试探图。** 腐蚀问的是「B 能不能放进亮区」，这句话带进了形状约束：3 px 的亮线放不下 5×5 方块，被删；20 px 的亮块放得下，留下。阈值只分灰度，分不出细与粗。
+
+**像素级边缘本身就带 ±0.5 px 的不确定度。** 整像素的边只能落在网格上，上界半个像素（要点 4 算得 1/√12 ≈ 0.29 px）。亚像素能压到 0.1 px，却压不过系统误差：尺子、模糊、阈值偏差都不会因为多测几张而变小。
 
 ## 要点
 
@@ -47,11 +53,109 @@ Otsu 做的事是：在所有可能的阈值里，选那个让“两类之间的
 | 双阈值滞后 | 缺陷与种子连通 | 孤立小缺陷丢失 | 低对比度、弱边界 |
 | 模板差 | 有对齐的模板 | 换规格要重建模板 | 一切 B 类项 |
 
+**常见错法**：把 Otsu 阈值当「最佳阈值」写进文档，却不写它定在哪张图上——换批次、背景漂 20 DN，阈值跟着漂。第二种是在阈值前加 3×3 均值滤波「压噪」：噪声压下去了，1–2 px 的缺陷也一起糊掉。第三种是照抄 `adaptiveThreshold` 的默认 C：σ=3 的平场上 C=2 的理论假前景是 Φ(−2/3) ≈ 25%（算术），实测更高。
+
 ### 要点 2 · 形态学：开闭、顶帽/黑帽（分离细线与背景）、连通域筛选
 
 开运算（先腐蚀后膨胀）删掉比结构元小的亮结构，闭运算删掉比结构元小的暗结构；顶帽是原图减开运算（留下小亮物），黑帽是闭运算减原图（留下小暗物）。四个操作里，轮胎图上最有用的是黑帽——帘线是暗线。
 
+开闭的几何意义：**腐蚀 = 把亮区按 B 的形状收缩一个 B 的半径**。5×5 SE 腐蚀一次，亮区每条边向里退 2 px，比 5 px 细的东西直接消失。开运算去掉比 B 细的亮突出物，大块只磨圆角；闭运算填掉比 B 窄的暗缺口，含孔、缝与两块亮区之间的窄缝。顶帽 = 原图 − 开运算，只剩比 B 细的亮结构；黑帽留下比 B 窄的暗结构。
+
+构造的例子（数字是假设的）：背景 100 DN，一根 3 px 宽、10 px 长的亮线，一块 5 px 宽的亮块，都是 200 DN，外加 1 px 噪点。5×5 方形 SE 开运算：方块放不进 3 px 的线，线整段消失，输出 100 DN；亮块恰好放得下（腐蚀剩 1×1，膨胀长回 5 px），仍是 200 DN；噪点也消失。顶帽：线处 200 − 100 = 100 DN，块处 200 − 200 = 0 DN（算术）。输出只剩「宽度小于 5 px 的亮结构」。
+
+<svg viewBox="0 0 720 250" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<text x="24" y="22" font-size="13" fill="currentColor">原图</text>
+<rect x="24" y="36" width="198" height="108" fill="currentColor" fill-opacity="0.33"/>
+<rect x="42" y="36" width="9" height="9" fill="currentColor" fill-opacity="0.75"/>
+<rect x="60" y="45" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="195" y="45" width="9" height="9" fill="currentColor" fill-opacity="0.78"/>
+<rect x="60" y="54" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="63" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="63" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="72" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="72" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="81" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="81" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="90" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="90" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="99" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="99" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="108" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="108" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="60" y="117" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="141" y="117" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="204" y="117" width="9" height="9" fill="currentColor" fill-opacity="0.7"/>
+<rect x="60" y="126" width="27" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="24" y="36" width="198" height="108" fill="none" stroke="currentColor" stroke-opacity="0.35"/>
+<text x="261" y="22" font-size="13" fill="currentColor">开运算 5×5</text>
+<rect x="261" y="36" width="198" height="108" fill="currentColor" fill-opacity="0.33"/>
+<rect x="378" y="63" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="72" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="81" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="90" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="99" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="108" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="378" y="117" width="45" height="9" fill="currentColor" fill-opacity="0.67"/>
+<rect x="261" y="36" width="198" height="108" fill="none" stroke="currentColor" stroke-opacity="0.35"/>
+<text x="498" y="22" font-size="13" fill="currentColor">顶帽</text>
+<rect x="516" y="36" width="9" height="9" fill="currentColor" fill-opacity="0.42"/>
+<rect x="534" y="45" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="669" y="45" width="9" height="9" fill="currentColor" fill-opacity="0.45"/>
+<rect x="534" y="54" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="63" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="72" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="81" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="90" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="99" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="108" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="534" y="117" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="678" y="117" width="9" height="9" fill="currentColor" fill-opacity="0.37"/>
+<rect x="534" y="126" width="27" height="9" fill="currentColor" fill-opacity="0.33"/>
+<rect x="498" y="36" width="198" height="108" fill="none" stroke="currentColor" stroke-opacity="0.35"/>
+<rect x="51" y="63" width="45" height="45" fill="none" stroke="currentColor" stroke-opacity="0.85" stroke-dasharray="3 3"/>
+<line x1="60" y1="156" x2="87" y2="156" stroke="currentColor" stroke-opacity="0.8"/>
+<line x1="60" y1="153" x2="60" y2="159" stroke="currentColor" stroke-opacity="0.8"/>
+<line x1="87" y1="153" x2="87" y2="159" stroke="currentColor" stroke-opacity="0.8"/>
+<text x="73" y="172" font-size="11" fill="currentColor" text-anchor="middle">3 px</text>
+<line x1="141" y1="156" x2="186" y2="156" stroke="currentColor" stroke-opacity="0.8"/>
+<line x1="141" y1="153" x2="141" y2="159" stroke="currentColor" stroke-opacity="0.8"/>
+<line x1="186" y1="153" x2="186" y2="159" stroke="currentColor" stroke-opacity="0.8"/>
+<text x="163" y="172" font-size="11" fill="currentColor" text-anchor="middle">5 px</text>
+<text x="24" y="182" font-size="11" fill="currentColor">SE 5×5</text>
+<rect x="24" y="188" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="31" y="188" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="38" y="188" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="45" y="188" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="52" y="188" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="24" y="195" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="31" y="195" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="38" y="195" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="45" y="195" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="52" y="195" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="24" y="202" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="31" y="202" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="38" y="202" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="45" y="202" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="52" y="202" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="24" y="209" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="31" y="209" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="38" y="209" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="45" y="209" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="52" y="209" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="24" y="216" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="31" y="216" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="38" y="216" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="45" y="216" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<rect x="52" y="216" width="7" height="7" fill="currentColor" fill-opacity="0.8"/>
+<text x="68" y="202" font-size="12" fill="currentColor">SE 5×5 px ≈ 0.5 mm · 虚线方框是 SE 的位置</text>
+<text x="68" y="220" font-size="12" fill="currentColor">亮线 3 px · 亮块 5 px · 噪点 1 px</text>
+</svg>
+
+图 12-2 · 同一段帘线上的原图、开运算、顶帽。同一灰度标尺：3 px 亮线、5 px 亮块、1 px 噪点；SE 5×5（0.1 mm/px 下 0.5 mm）放不进线、放得进块，所以开运算删线留块，顶帽再减回去。构造示意，数字与正文一致；浅色主题下为负像。
+
 但结构元的尺寸不能拍脑袋，它由两个几何量夹住。SE 的直径必须**大于帘线宽度**（否则开闭不起作用，帘线被整体保留），又不能让闭运算吃掉帘线之间的间隙。0.1 mm/px 下，帘线直径 0.3–0.6 mm 即 3–6 px，间距 1.5 mm 即 15 px，所以 SE 直径取 8–10 px（圆盘半径 4–5）。这个区间是量出来的：同一张图（帘线对比度 61 DN），黑帽输出能提亮多少——SE 5 px 是 28 DN、9 px 是 47 DN、15 px 是 52 DN（实测）。5 px 提不干净，9 px 已经到 47 DN，再往上加几乎不涨；而 15 px 时闭运算把 11 px 的亮间隙整个填平，闭运算输出自己的对比度从 61 DN 掉到 8 DN（实测，SE 15 px）。代价不是“黑帽变成一团”（它照样是一根根线），而是黑帽此时提亮的是**所有小于 SE 的暗结构**：帘线和同尺寸的真缺陷混在同一层，按尺寸分不开。
+
+把它写成通用规则：**大于要删掉的东西、不大于要保住的东西**。量出最细目标宽度 w、要保留的最小间隙 g、噪声斑点直径 d，取 max(w, d) 与 g 之间的一档整数，再验：SE 往上加而输出对比度不再涨的那一档就是下限。帘线的 8–10 px 就是这样定的。
 
 连通域筛选是最后一道闸，用的量有四个：面积、外接框长宽比、填充率（面积除以框面积）、以及到 ROI 边界的距离。四条经验规则：面积小于 20 px 的一律丢（噪声与斑点）；填充率大于 0.9 的丢（那是背景分区，不是物体）；长宽比大于 20 的保留但标记为“线状”，因为帘线本身就是线状；贴到 ROI 边界的一律转人工，因为它的真实尺寸在视野外。
 
@@ -73,6 +177,10 @@ Otsu 做的事是：在所有可能的阈值里，选那个让“两类之间的
 
 一个理想的阶跃边缘被光学系统模糊之后，剖面是 erf 形状：I(x) = A + B·Φ((x − x₀)/σ_b)。这个模型有两个可用的性质：拐点在 x₀（也就是 50% 灰度处），而且对称。于是“50% 交点 + 线性插值”就是无偏的——erf 在拐点处的二阶导数为零，线性插值的一阶误差项消失。
 
+50% 从哪来？最浅的解释：把边缘看成两种灰度之间的线性过渡。设四列灰度 40、60、120、140（构造的），两侧平台 40 与 140，50% 即 (40 + 140)/2 = 90；90 落在 60 与 120 之间，插值 (90 − 60)/(120 − 60) = 0.5，边界落在 60 与 120 之间、距 60 半列处（算术）。线性模型下过渡带中点就是两条区域的几何分界。
+
+但它是**约定**，不是物理定律：只有过渡关于分界对称，半高点才等于几何边界。真实边缘常不对称（运动模糊、斜视角、焦外）。用 σ 左 1.5、右 1.0 px 的不对称核卷积理想阶跃，50% 交点偏离真实边界 0.32 px，偏向糊得更狠的一侧（算术）；偏移约为 σ 差的 0.63 倍（σ 差 0.5 px 即 0.32 px）。0.1 mm/px 下是 0.032 mm，比分割偏差小，但不为零。
+
 对比三种估计器，同一张合成图（真实宽度 8.46 mm，模糊 σ=1.5，纹理对比度 25 DN，噪声 σ=2）：
 
 | 估计器 | 偏差（σs=2） | 10 个种子的标准差 | 参数 σs 从 1 到 4 的极差 |
@@ -88,6 +196,8 @@ Otsu 做的事是：在所有可能的阈值里，选那个让“两类之间的
 0.1 mm/px 的当量下，1 px 误差就是 0.1 mm。这句话的杀伤力在于和公差比：搭接公差常见 ±0.5 mm（判断：据以往经验与行内惯例，工艺卡多在这个量级，你的值必须来自工艺卡，见要点 7），1 px 是它的 20%，而 0.1 mm 的判据线是很常见的——也就是说**一个像素的疏忽就能让判定翻转**。这也是为什么第 9 章要求像素当量必须标定，而不是从图纸上抄。
 
 反过来说，亚像素不是免费的，噪声越大它的优势越小。实测 10 个种子的标准差：噪声 σ=2 时 50% 交点是 0.0055 mm、整像素是 0.050 mm，差 9 倍；σ=12 时变成 0.027 与 0.040，只差 1.5 倍（实测）。整像素的误差有一个上界——一条边的位置被吸附到网格上，误差在 ±0.5 px 内均匀分布，标准差 1/√12 = 0.29 px，也就是 0.029 mm；但**宽度是两条边之差**，两个量化误差独立相加，宽度的标准差上界是 √2 × 0.029 = 0.041 mm（算术），噪声再大也不会更差。实测 σ=12 时整像素是 0.0400 mm，正好压在这个界上。而亚像素估计器的方差随噪声继续恶化，两条线迟早会交叉。所以噪声大就用整像素加多次平均，噪声小就用亚像素——这是取舍，不是教条。
+
+**常见错法**：拿固定灰度 128 当 50%。中点要按两侧平台现算：平台 60 与 150 DN 时真中点是 105，过渡带 4 px 内走完，用 128 去截偏 (128 − 105)/(150 − 60) × 4 = 1.02 px（算术），0.1 mm/px 下 0.10 mm，比拟合残差大一个数量级，却不出现在表里。第二个错法是只取一条扫描线，沿边法向投影 20–50 列、取中位数才稳。
 
 真实图上的这条曲线长什么样：图 12-1 上图画的是取的那一行，下图是这 50 列的剖面。
 
@@ -109,6 +219,12 @@ Otsu 做的事是：在所有可能的阈值里，选那个让“两类之间的
 
 误差预算的做法是把每个环节的不确定度写成毫米，按平方和开根号合成（假设彼此独立）。不确定度分两类：随机的（多次测量会变，靠平均能压）和系统的（不变，只能靠标定消）。**系统的那些必须单独列，因为它们不会因为多测几次而变小**。
 
+合成只有两条公式。**随机误差按平方和开根** √(σ₁² + σ₂² + …)，它们方向互不相关，最坏情况同时发生的概率很低；**系统偏差直接相加**，它们不会互相抵消，符号未知时也按同向算（判断：报价与验收唯一站得住的算法）。三项的例子：标定 0.02、分割 0.05、拟合 0.03 mm，平方和 √(0.0004 + 0.0025 + 0.0009) = 0.062 mm，线性相加 0.10 mm，差六成。
+
+跟公差比、做能力分析（Cg、Cgk）用方和根，前提是各项独立且以随机为主；写进合同的最坏情况用线性相加。稳妥是两个都报，写成「0.06–0.10 mm」，并点名系统项。
+
+随机项还要拆成两个名字。**重复性**是同一台设备、同一人、同一套参数、短时间内重测同一张图的标准差，只含随机项；**再现性**是换设备、换人、换班之后的差异。再现性常为重复性的 2–3 倍（判断）：重复性 0.006 mm 的系统，换台机器常变成 0.015–0.020 mm。只报重复性会在现场被打脸：客户换个车间、换个班次复测，拿到的是再现性；重复性里也没有标定与阈值这两项系统偏差（下表合计 0.18 mm）。
+
 | 来源 | 类型 | 量级 | 怎么得到 |
 |---|---|---|---|
 | 采集模糊（σ_b=1.5 px） | 随机 | 0.03 mm | 边缘位置不确定度 ≈ σ_b/SNR，SNR 取 5，1.5/5 = 0.3 px（算术） |
@@ -120,6 +236,8 @@ Otsu 做的事是：在所有可能的阈值里，选那个让“两类之间的
 未修正时合成：√(0.03² + 0.03² + 0.01² + 0.15² + 0.30²) = 0.34 mm（算术）。修正骨架收缩之后降到 0.16 mm，其中 0.15 mm 来自标定——**预算是被最大项决定的，不是被项数决定的**。
 
 这条预算给两个结论。第一，如果公差是 0.5 mm，未修正的 0.34 mm 已经超过“测量不确定度不超过公差三分之一”这条通用判据（判断：量具选择的常用经验，客户另有验收规范时以其为准），系统不合格；修掉骨架收缩后 0.16 mm 才勉强过线（0.5/3 = 0.167）。第二，想再提高精度，只能去动标定（0.15 mm 那一项），换更好的亚像素算法是白费力气——把 0.01 压到 0.001，总预算只从 0.155 变到 0.154。
+
+**常见错法**：所有项一律按平方和开根，系统项被当随机项压小——0.10 mm 会被报成 0.062 mm，正好糊过 0.1 mm 那条线。第二种是把同一张图连测 30 次的标准差当「系统精度」：图不动，标定与阈值的偏差也不动，量到的只是重复性。第三种是忘掉最大项：表按量级排序，先看 0.30 mm 的骨架收缩。
 
 **Lab 6 · 测一个搭接宽度，并给出重复性。** 它测的是搭接带**本身**的宽度（两条边界之间的距离），不是要点 5 那个开口宽度——开口要配对两段骨架、还要剪枝，搭接只要两条边。先用简单的那条把误差预算走通，再上骨架。把下面的代码存成 `lab6_splice.py`，在仓库根目录跑 `python3 lab6_splice.py --selftest`。它合成一张 8.46 mm 宽的搭接（两条 sigmoid 边界，叠加 20° 帘线纹理、1.5 px 模糊、2 DN 噪声），用三种估计器各测一遍，再扫参数、噪声和平滑尺度。
 

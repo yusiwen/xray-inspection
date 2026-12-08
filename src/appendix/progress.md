@@ -23,8 +23,8 @@
 | 草稿 | 0 | 正文成形，事实未核、代码未跑 |
 | 大纲 | 0 | 只有要点清单，没有成章正文 |
 | 计划字数 | 130900 | 各章元信息里的计划值之和 |
-| 实测字数（CJK） | 150261 | 只数各章正文汉字，不含代码块、表格、元信息 |
-| 完成比例 | 114.8% | 实测 ÷ 计划，按汉字计 |
+| 实测字数（CJK） | 157850 | 只数各章正文汉字，不含代码块、表格、元信息 |
+| 完成比例 | 120.6% | 实测 ÷ 计划，按汉字计 |
 | Lab 总数 | 16 | 全书的 Lab 定义数 |
 
 | 章 | 部分 | 标题 | 状态 | 计划 | 实测 CJK | Lab |
@@ -37,11 +37,11 @@
 | 6 | 第 1 部分 | [灰度到底代表什么](../06-what-gray-means/index.md) | 已复核 | 3600 | 4895 | 有 |
 | 7 | 第 1 部分 | [缺陷分类学：A、B、C 三类](../07-defect-taxonomy/index.md) | 已复核 | 3600 | 4680 | — |
 | 8 | 第 1 部分 | [质检员、判定标准与漏检的现实](../08-inspectors-and-standards/index.md) | 已复核 | 3600 | 4581 | 有 |
-| 9 | 第 2 部分 | [数字图像、位深与灰度变换](../09-digital-image-and-levels/index.md) | 已复核 | 3600 | 4124 | 有 |
-| 10 | 第 2 部分 | [滤波、增强与噪声](../10-filtering-and-flat-field/index.md) | 已复核 | 3600 | 4060 | — |
-| 11 | 第 2 部分 | [频域与方向：帘线是周期信号](../11-frequency-and-orientation/index.md) | 已复核 | 3600 | 4319 | 有 |
-| 12 | 第 2 部分 | [形态学、骨架化与亚像素测量](../12-morphology-and-measurement/index.md) | 已复核 | 3600 | 4293 | 有 |
-| 13 | 第 2 部分 | [配准与模板：一切比对的前提](../13-registration-and-templates/index.md) | 已复核 | 3600 | 3973 | 有 |
+| 9 | 第 2 部分 | [数字图像、位深与灰度变换](../09-digital-image-and-levels/index.md) | 已复核 | 3600 | 5712 | 有 |
+| 10 | 第 2 部分 | [滤波、增强与噪声](../10-filtering-and-flat-field/index.md) | 已复核 | 3600 | 5669 | — |
+| 11 | 第 2 部分 | [频域与方向：帘线是周期信号](../11-frequency-and-orientation/index.md) | 已复核 | 3600 | 5691 | 有 |
+| 12 | 第 2 部分 | [形态学、骨架化与亚像素测量](../12-morphology-and-measurement/index.md) | 已复核 | 3600 | 5642 | 有 |
+| 13 | 第 2 部分 | [配准与模板：一切比对的前提](../13-registration-and-templates/index.md) | 已复核 | 3600 | 5644 | 有 |
 | 14 | 第 3 部分 | [采集与元数据：现在省的事以后要还](../14-collection-and-metadata/index.md) | 已复核 | 3600 | 3405 | — |
 | 15 | 第 3 部分 | [标注规范与标注质量](../15-annotation-spec-and-quality/index.md) | 已复核 | 3600 | 3460 | 有 |
 | 16 | 第 3 部分 | [切片、回映射与样本配比](../16-tiling-and-remapping/index.md) | 已复核 | 3600 | 4079 | 有 |
