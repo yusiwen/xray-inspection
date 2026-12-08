@@ -18,6 +18,47 @@
 
 **采集是一条流水线，不是一个截图按钮。** 从工件进视野到库里出现一行记录，中间至少有七环：工件、X 光机、探测器、采集卡、落盘、元数据、入库（图 14-1）。每一环都能单独失败，而失败的方式一样安静：没有异常、没有红字，库里的行数只是少了一点。看得到图不等于有数据——图落到盘上，离数据可用还隔着几次写入和一次对账。
 
+<figure>
+<svg viewBox="0 0 900 200" width="100%" role="img" aria-label=" 一条采集链以及每环可能丢的东西 ">
+<text x="16" y="22" font-size="13.5" fill="currentColor" opacity="0.8">工件 → 像素 → 记录：七环，三次写盘</text>
+<rect x="16" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="69" y="66" font-size="15" text-anchor="middle" fill="currentColor">1 工件在线</text><text x="69" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">到位信号</text>
+<rect x="142" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="195" y="66" font-size="15" text-anchor="middle" fill="currentColor">2 X 光机</text><text x="195" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">曝光</text>
+<rect x="268" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="321" y="66" font-size="15" text-anchor="middle" fill="currentColor">3 探测器</text><text x="321" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">读出成帧</text>
+<rect x="394" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="447" y="66" font-size="15" text-anchor="middle" fill="currentColor">4 采集卡</text><text x="447" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">编码器触发</text>
+<rect x="520" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="573" y="66" font-size="15" text-anchor="middle" fill="currentColor">5 落盘</text><text x="573" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">写 PNG</text>
+<rect x="646" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="699" y="66" font-size="15" text-anchor="middle" fill="currentColor">6 元数据</text><text x="699" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">sidecar JSON</text>
+<rect x="772" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="825" y="66" font-size="15" text-anchor="middle" fill="currentColor">7 入库</text><text x="825" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">索引与去重</text>
+<path d="M 124 72 H 138" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<path d="M 250 72 H 264" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<path d="M 376 72 H 390" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<path d="M 502 72 H 516" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<path d="M 628 72 H 642" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<path d="M 754 72 H 768" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
+<text x="69" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">工件歪</text>
+<text x="69" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">双件叠进</text>
+<text x="195" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">球管老化</text>
+<text x="195" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">曝光漂移</text>
+<text x="321" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">坏点</text>
+<text x="321" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">饱和</text>
+<text x="447" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">丢脉冲</text>
+<text x="447" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">掉帧</text>
+<text x="573" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">盘满</text>
+<text x="573" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">写一半断电</text>
+<text x="699" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">键缺失</text>
+<text x="699" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">时钟偏</text>
+<text x="825" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">主键冲突</text>
+<text x="825" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">重复行</text>
+<text x="16" y="182" font-size="12.5" fill="currentColor">深色三环（4、5、6）最常丢数据：失败不发异常，只让行数少一点。</text>
+<defs>
+<marker id="a141" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 Z" fill="currentColor"/>
+</marker>
+</defs>
+</svg>
+</figure>
+
+图 14-1 · 一条采集链以及每环可能丢的东西。前半段的失败看得见，后半段一律无声——所以要写元数据和对账。
+
 **元数据不是文档，是过滤条件。** 三年后要回答的每个问题——「只训 205/55R16 的那些图」「三号机夜班是不是误报更多」——在库里都是一条 WHERE 子句。字段缺一个，对应的子句就写不出来，样本再多也筛不出来。
 
 **正常样本比缺陷样本值钱，因为它会自己消失。** 缺陷图会被反复看：复核、标注、写报告、客户索赔各看一遍。合格图没人看第二眼，验完就打包、进仓、装车。于是库里的分布随时间自己歪掉——不是有人删了正常样本，是没有人拦着它被删。
@@ -182,47 +223,6 @@ data/
 **长条图按行块存，因为你要读的本来就是一条横带。** 1819 宽、11400 高的图按 1024 正方块切，横向只能切两块，第二块空着四成；而复核员关心的搭接、帘线走向，几乎都是几百行高、横贯整幅的带。按行块存（整幅宽 1819 列、512 行），一块 0.93 MB（算术，1819 × 512），一张图 23 块；读一条 400 行高的 ROI 只解一到两块，是整幅的十一分之一。起作用的是**解压单位**：PNG 的像素是一条 zlib 流，解压必须从头开始，所以不支持只读中间那两百行。
 
 ### 要点 6 · 采集接口设计：MQ/文件监听、幂等、去重、失败重试
-
-<figure>
-<svg viewBox="0 0 900 200" width="100%" role="img" aria-label=" 一条采集链以及每环可能丢的东西 ">
-<text x="16" y="22" font-size="13.5" fill="currentColor" opacity="0.8">工件 → 像素 → 记录：七环，三次写盘</text>
-<rect x="16" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="69" y="66" font-size="15" text-anchor="middle" fill="currentColor">1 工件在线</text><text x="69" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">到位信号</text>
-<rect x="142" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="195" y="66" font-size="15" text-anchor="middle" fill="currentColor">2 X 光机</text><text x="195" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">曝光</text>
-<rect x="268" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="321" y="66" font-size="15" text-anchor="middle" fill="currentColor">3 探测器</text><text x="321" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">读出成帧</text>
-<rect x="394" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="447" y="66" font-size="15" text-anchor="middle" fill="currentColor">4 采集卡</text><text x="447" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">编码器触发</text>
-<rect x="520" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="573" y="66" font-size="15" text-anchor="middle" fill="currentColor">5 落盘</text><text x="573" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">写 PNG</text>
-<rect x="646" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/><text x="699" y="66" font-size="15" text-anchor="middle" fill="currentColor">6 元数据</text><text x="699" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">sidecar JSON</text>
-<rect x="772" y="40" width="106" height="64" rx="3" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="1.3"/><text x="825" y="66" font-size="15" text-anchor="middle" fill="currentColor">7 入库</text><text x="825" y="88" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">索引与去重</text>
-<path d="M 124 72 H 138" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<path d="M 250 72 H 264" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<path d="M 376 72 H 390" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<path d="M 502 72 H 516" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<path d="M 628 72 H 642" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<path d="M 754 72 H 768" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#a141)"/>
-<text x="69" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">工件歪</text>
-<text x="69" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">双件叠进</text>
-<text x="195" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">球管老化</text>
-<text x="195" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">曝光漂移</text>
-<text x="321" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">坏点</text>
-<text x="321" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">饱和</text>
-<text x="447" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">丢脉冲</text>
-<text x="447" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">掉帧</text>
-<text x="573" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">盘满</text>
-<text x="573" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">写一半断电</text>
-<text x="699" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">键缺失</text>
-<text x="699" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">时钟偏</text>
-<text x="825" y="126" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">主键冲突</text>
-<text x="825" y="144" font-size="12.5" text-anchor="middle" fill="currentColor" opacity="0.85">重复行</text>
-<text x="16" y="182" font-size="12.5" fill="currentColor">深色三环（4、5、6）最常丢数据：失败不发异常，只让行数少一点。</text>
-<defs>
-<marker id="a141" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-<path d="M0,0 L10,5 L0,10 Z" fill="currentColor"/>
-</marker>
-</defs>
-</svg>
-</figure>
-
-图 14-1 · 一条采集链以及每环可能丢的东西。前半段的失败看得见，后半段一律无声——所以要写元数据和对账。
 
 第 1、2 环失败时质检员会喊人；从第 4 环起没有人喊，因为屏幕上什么都不缺。下面几段就是把无声失败变成有声失败的做法。
 

@@ -312,6 +312,49 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def check_figure_placement(root: Path) -> list[str]:
+    """图必须出现在它被提到的地方附近，图注必须紧跟着图。
+
+    这条规则的由来是第 14 章：正文在章首写「入库（图 14-1）」，图却排在
+    180 行之后的要点 6 开头——读者按图号去找，翻两屏都找不到。SVG 图没有
+    链接可点，图号就是唯一的线索，所以距离本身就是缺陷。
+
+    80 行的上限是判断值：mdBook 正文一屏约 50–60 行，超过 80 行读者已经
+    翻过一屏，这张图就不再是「跟着那句话」的了。
+    """
+    bad: list[str] = []
+    for p in md_files(root):
+        if p.suffix != ".md" or p.name == "SUMMARY.md":
+            continue
+        rel = p.relative_to(root)
+        lines = p.read_text(encoding="utf-8").splitlines()
+        caps: dict[str, int] = {}
+        for i, line in enumerate(lines, 1):
+            m = re.match(r"(图 \d+-\d+) ·", line.strip())
+            if m and m.group(1) not in caps:
+                caps[m.group(1)] = i
+        for i, line in enumerate(lines, 1):
+            s = line.strip()
+            # 图注行、SVG 内的文字、aria-label 都不是「引用」
+            if s.startswith("图 ") or "<text" in line or "aria-label" in line:
+                continue
+            for m in re.finditer(r"图 (\d+-\d+)", line):
+                tag = f"图 {m.group(1)}"
+                at = caps.get(tag)
+                if at is None:
+                    bad.append(f"{rel}:{i}: 引用了 {tag}，但全章没有它的图注")
+                elif abs(at - i) > 80:
+                    bad.append(f"{rel}:{i}: {tag} 的图注在 {at} 行，相距 {abs(at-i)} 行"
+                               "（图要跟着提到它的那句）")
+        # 图注必须紧跟在 <figure> 或图片行之后
+        for tag, at in caps.items():
+            window = lines[max(0, at - 5):at - 1]
+            if not any("</figure>" in w or "</svg>" in w
+                       or re.search(r"!\[[^\]]*\]\([^)]*\.png\)", w) for w in window):
+                bad.append(f"{rel}:{at}: {tag} 的图注上方 3 行内没有 figure 或图片行")
+    return bad[:20]
+
+
 def check_figures(root: Path) -> list[str]:
     """正文引用的真实图像必须能追到来源：在 manifest 里、sha256 对得上、图注带引用标记。
 
@@ -367,6 +410,7 @@ def check_all(root: Path) -> list[str]:
     bad += check_summary_links(root)
     bad += check_page_links(root)
     bad += check_figures(root)
+    bad += check_figure_placement(root)
     return bad
 
 
@@ -431,6 +475,12 @@ def selftest() -> int:
          page_body="# 第 1 章 · 测试\n\n| a | b |\n|---|---|\n| 1905 张 | x | y |{R1}\n")
     case("summary link dangling", "link target missing", page_body="# 第 1 章 · 测试\n\n- [ ] 1905 张{R1}。\n")
     # 分部分首页写错过的那一类：链接按书根写，但页面在自己的目录里
+    case("figure cited far from where it sits", "图要跟着提到它的那句",
+         page_body="# 第 1 章 · 测试\n\n> - **状态**: 大纲 —\n\n## 要点\n\n"
+                   "- [ ] 规模 1905 张{R1}，见（图 1-1）。\n\n"
+                   + "\n".join(f"填充行 {i}" for i in range(90))
+                   + "\n\n<figure>\n<svg viewBox=\"0 0 10 10\"></svg>\n</figure>\n\n"
+                     "图 1-1 · 一张示意图。\n")
     case("figure without manifest entry", "figure missing",
          page_body="# 第 1 章 · 测试\n\n> - **状态**: 大纲 —\n\n## 要点\n\n"
                    "- [ ] 规模 1905 张{R1}。\n\n![图 1-1 · 一张图](../figures/none.png)\n\n图 1-1 · 说明{R1}。\n")
