@@ -44,10 +44,18 @@ def _git_sha(cwd: Path) -> tuple[str, bool]:
 
 
 def env_fingerprint() -> dict:
-    import torch
+    """Environment the run happened in.
 
-    return {"python": platform.python_version(), "torch": torch.__version__,
-            "cuda": torch.version.cuda,
+    torch is optional on purpose. A measure or image-level run needs no training
+    dependency, and a bundle that refuses to be written because torch is missing
+    cannot describe such a run - which is exactly the run a CPU-only CI job makes.
+    """
+    out: dict = {"python": platform.python_version()}
+    try:
+        import torch
+    except ModuleNotFoundError:
+        return {**out, "torch": "absent", "cuda": None, "device": "cpu"}
+    return {**out, "torch": torch.__version__, "cuda": torch.version.cuda,
             "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"}
 
 

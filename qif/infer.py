@@ -16,12 +16,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, Sequence
 
+import cv2
 import numpy as np
 import torch
 from PIL import Image
 
 from qif.adapters.base import Adapter
 from qif.models.centernet_lite import decode
+from qif.models.patchcore import PatchCore
 
 MEAN, STD = 0.5, 0.25
 
@@ -99,3 +101,57 @@ def infer_positive_scores(model, adapter: Adapter, keys: Iterable[str], *,
         hm = torch.sigmoid(model(x)["hm"])
         out.append(hm.amax(dim=(2, 3)).max(dim=1).values.cpu().numpy())
     return np.concatenate(out) if out else np.zeros(0, np.float32)
+
+
+def load_gray(path: Path, size: int) -> np.ndarray:
+    """One image to a grey array at `size x size`, keeping 16-bit depth.
+
+    Not `Image.convert("L")`: that truncates a 16-bit radiograph to 8 bits before a
+    feature that exists to measure faint contrast ever sees it. cv2 resizes the
+    native dtype and INTER_AREA averages instead of skipping pixels.
+    """
+    with Image.open(path) as im:
+        a = np.array(im)
+    if a.ndim == 3:
+        a = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY if a.shape[2] == 3 else cv2.COLOR_RGBA2GRAY)
+    if a.shape[:2] != (size, size):
+        a = cv2.resize(a, (size, size), interpolation=cv2.INTER_AREA)
+    return a
+
+
+def infer_patchcore_scores(model, adapter: Adapter, keys: Iterable[str], *,
+                           size: int = 256) -> np.ndarray:
+    """Image-level scores from a PatchCore bank - no torch, no checkpoint.
+
+    Same shape and meaning as `infer_positive_scores`: higher is more anomalous.
+    Kept as a separate function rather than a branch inside the detector path
+    because the two have different artefacts: one has weights, the other has a
+    bank that remembers which normal images built it.
+    """
+    return np.array([model.score(load_gray(adapter.path_of(k), size)) for k in keys],
+                    dtype=np.float64)
+
+
+def fit_patchcore(bank_cfg: dict, adapter: Adapter, keys: Iterable[str]) -> PatchCore:
+    """Build a bank from normal images only, and record which ones.
+
+    `keys` are expected to be the negatives of the calibration split. Positives are
+    dropped rather than trusted to be few: a bank that quietly contains one defect
+    teaches the scorer that the defect is normal, and nothing downstream can see it.
+    """
+    n_max = int(bank_cfg.get("max_images", 60))
+    size = int(bank_cfg.get("size", 256))
+    picked = [k for k in keys if adapter.sample(k).is_negative][:n_max]
+    if not picked:
+        raise SystemExit("PatchCore: 标定 split 里没有正常样本，建不了记忆库")
+    model = PatchCore(patch=int(bank_cfg.get("patch", 5)),
+                      stride=int(bank_cfg.get("stride", 4)),
+                      local_avg=int(bank_cfg.get("local_avg", 31)),
+                      coreset=float(bank_cfg.get("coreset", 0.01)),
+                      coreset_method=str(bank_cfg.get("coreset_method", "kcenter")),
+                      knn=int(bank_cfg.get("knn", 1)),
+                      top_frac=float(bank_cfg.get("top_frac", 0.01)),
+                      seed=int(bank_cfg.get("seed", 0)))
+    model.fit([load_gray(adapter.path_of(k), size) for k in picked])
+    model.provenance["keys"] = picked
+    return model

@@ -37,14 +37,55 @@ from qif.evaluate import detection as det_eval
 from qif.evaluate import image_level as img_eval
 from qif.evaluate import measure as measure_eval
 from qif.evaluate import segmentation as seg_eval
-from qif.infer import ground_truth, infer_positive_scores, predict
+from qif.infer import (fit_patchcore, ground_truth, infer_patchcore_scores,
+                       infer_positive_scores, predict)
 from qif.models.centernet_lite import CenterNetLite
+from qif.models.patchcore import PatchCore
 from qif.models.unet import UNet
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTERS = {"tire_yolo": TireYolo, "weld_folders": WeldFolders, "ksdd2_mask": KSDD2Mask,
             "battery_unroll": BatteryUnroll}
 DEFAULT_CKPT = "labs/10-detection-train/artifacts/seed{seed}/best.pt"
+# Where an image-level score comes from. "heatmap" reads a detector's peak, which
+# needs weights; "patchcore" compares patches against a bank of normal images,
+# which needs no weights at all - the artefact is the bank, and it remembers which
+# images built it.
+SCORE_SOURCES = ("heatmap", "patchcore")
+
+
+def score_cfg(cfg: dict) -> dict:
+    return dict(cfg.get("score") or {})
+
+
+def needs_bank(cfg: dict) -> bool:
+    return score_cfg(cfg).get("source") == "patchcore"
+
+
+def bank_path(cfg: dict, out_dir: Path) -> Path:
+    return out_dir / "banks" / f"{cfg['domain']}.npz"
+
+
+def load_or_build_bank(cfg: dict, ad, out_dir: Path, *, split_name: str) -> tuple[PatchCore, Path]:
+    """A bank is bound to a data hash, like an operating point is bound to a domain.
+
+    Loading a bank built from a different tree is the quiet version of the wrong-
+    threshold problem: nothing crashes, the scores are simply about another dataset.
+    """
+    sc = score_cfg(cfg)
+    p = bank_path(cfg, out_dir)
+    data_sha = ad.manifest(hash_files=False)["sha"]
+    if p.exists():
+        bank = PatchCore.load(p)
+        recorded = bank.provenance.get("data_sha")
+        if recorded and recorded != data_sha:
+            raise SystemExit(f"{p}: 记忆库建于另一版数据（记录 {recorded[:12]}，现在 {data_sha[:12]}）"
+                             "——删掉它重跑 --calibrate，不要用一份对不上数据的库打分")
+        return bank, p
+    bank = fit_patchcore(sc, ad, ad.splits()[split_name])
+    bank.provenance.update({"data_sha": data_sha, "split": split_name})
+    bank.save(p)
+    return bank, p
 
 
 def load_config(path: str | Path) -> dict:
@@ -54,6 +95,11 @@ def load_config(path: str | Path) -> dict:
             raise KeyError(f"{path}: missing {key!r}")
     if d["adapter"] not in ADAPTERS:
         raise KeyError(f"{path}: unknown adapter {d['adapter']!r}")
+    src = (d.get("score") or {}).get("source", "heatmap")
+    if src not in SCORE_SOURCES:
+        raise KeyError(f"{path}: unknown score source {src!r} (one of {SCORE_SOURCES})")
+    if src == "patchcore" and d["task"] != "image_level":
+        raise KeyError(f"{path}: patchcore 只产出图像级分数，task={d['task']!r} 需要逐框或逐像素")
     return d
 
 
@@ -101,6 +147,8 @@ def load_model(ckpt: str | Path, cfg: dict):
 
 
 def _scores(model, cfg, ad, keys, device):
+    if needs_bank(cfg):
+        return infer_patchcore_scores(model, ad, keys, size=int(score_cfg(cfg).get("size", 256)))
     size = cfg.get("input", {}).get("size", 480)
     return infer_positive_scores(model, ad, keys, size=size, device=device)
 
@@ -163,9 +211,20 @@ def cmd_calibrate(cfg: dict, ckpt: Path, out_dir: Path) -> int:
     ad, tax = build_adapter(cfg)
     if cfg["task"] == "measure":
         return calibrate_measure(cfg, ad, out_dir)
-    model, blob = load_model(ckpt, cfg)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model.to(torch.device(device))
+    if needs_bank(cfg):
+        # The bank is built here, on the calibration split, from normal images only.
+        # Labelling it with the data hash is what lets --eval-only refuse a stale one.
+        build_from = str(score_cfg(cfg).get("build_from", "train"))
+        model, bp = load_or_build_bank(cfg, ad, out_dir, split_name=build_from)
+        prov = model.provenance
+        print(f"记忆库：{prov['n_bank']} 个原型 / {prov['n_positions']} 个位置 / "
+              f"{prov['n_images']} 张正常图（{prov['image_shapes']}）→ {bp}")
+        blob = {"num_classes": 1}
+        device = "cpu"
+    else:
+        model, blob = load_model(ckpt, cfg)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        model.to(torch.device(device))
     split_name = cfg["operating_point"].get("chosen_on", "valid")
     splits = ad.splits()
     if split_name not in splits:
@@ -276,10 +335,14 @@ def cmd_eval_only(cfg: dict, seeds: list[int], out_dir: Path,
     criteria = acceptance.require_sources(cfg.get("acceptance") or {})
 
     measure_mode = cfg["task"] == "measure"
+    bank_mode = needs_bank(cfg)
     if measure_mode and len(seeds) > 1:
         # measure 是确定性的（规则检测器没有采样）：多种子跑出来的「方差」会是 0，
         # 那不是稳定，是同一件事被做了几遍。所以显式拦下，而不是让报告显示 sd=0。
         raise SystemExit("measure 任务不接受多种子：检测器是确定性的，sd 只会是 0")
+    if bank_mode and len(seeds) > 1:
+        raise SystemExit("patchcore 不接受多种子：记忆库是确定性构建的，sd 只会是 0"
+                         "（要测方差，请改 coreset 的抽样种子并把它当成两个方法比较）")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     splits = ad.splits()
     test_split = "test" if "test" in splits else sorted(splits)[-1]
@@ -292,12 +355,24 @@ def cmd_eval_only(cfg: dict, seeds: list[int], out_dir: Path,
     run.add_data(cfg["domain"], manifest)
     run.set_operating(doc)
 
+    if bank_mode:
+        bank, bp = load_or_build_bank(cfg, ad, out_dir,
+                                      split_name=str(score_cfg(cfg).get("build_from", "train")))
+        run.add_artifact("patchcore_bank", bp)
+        scores = _scores(bank, cfg, ad, keys, device)
+        pos = _pos_mask(ad, keys)
+
     per_seed: list[dict] = []
     results = []
     for seed in seeds:
         if measure_mode:
             r, measured = evaluate_measure(cfg, ad, keys, split_name=test_split,
                                            data_sha=manifest["sha"], threshold=op.threshold)
+        elif bank_mode:
+            r = img_eval.evaluate(scores[~pos], scores[pos],
+                                  domain=f"{cfg['domain']}/{test_split}",
+                                  data_sha=manifest["sha"])
+            measured = {"auc": r.metrics["auc"]}
         else:
             ckpt = checkpoint_for(cfg, seed, ckpt_override)
             if not ckpt.exists():
@@ -358,7 +433,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.calibrate:
         # 标定用第一个 seed：阈值是「这个域」的属性，不是某一版权重的属性。
         # measure 没有权重，checkpoint_for 只用来占位，不读文件。
-        ckpt = Path("") if cfg["task"] == "measure" else checkpoint_for(cfg, seeds[0], a.ckpt)
+        ckpt = (Path("") if cfg["task"] == "measure" or needs_bank(cfg)
+                else checkpoint_for(cfg, seeds[0], a.ckpt))
         return cmd_calibrate(cfg, ckpt, out_dir)
     return cmd_eval_only(cfg, seeds, out_dir, ckpt_override=a.ckpt, all_splits=a.all_splits)
 

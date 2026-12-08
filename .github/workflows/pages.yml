@@ -32,7 +32,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Not the regression gate: that one needs six checkpoints and 1.4 GB of data
+  # that are not in this repository, so it stays on the author's machine and the
+  # README says so. This job runs the part of qif that needs neither - contracts,
+  # schema, taxonomy, evidence, the measure geometry - which is the part a reader
+  # cloning the repo would hit first, and the part that was silently broken
+  # (pyyaml missing from pyproject.toml) until CI started running it.
+  framework:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Read the dependency list from pyproject.toml instead of repeating it here:
+      # a copy in the workflow drifts, and this job exists to notice that kind of
+      # drift. No torch - it is an optional extra, and three test modules that
+      # need it are named in the next step.
+      - name: Install the framework's dependencies
+        run: |
+          python - <<'PY'
+          import subprocess, tomllib
+          deps = tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"]
+          subprocess.run(["python", "-m", "pip", "install", "--quiet", *deps, "pytest"], check=True)
+          PY
+
+      - name: Test what needs neither GPU nor data
+        run: |
+          python -m pytest qif/tests -q \
+            --ignore=qif/tests/test_regression_numbers.py \
+            --ignore=qif/tests/test_segmentation_parity.py \
+            --ignore=qif/tests/test_detection_parity.py
+
   build:
+    needs: framework
     runs-on: ubuntu-latest
     steps:
       - name: Check out

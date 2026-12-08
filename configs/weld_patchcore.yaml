@@ -1,0 +1,29 @@
+domain: weld_patchcore
+adapter: weld_folders
+root: data/interim/riawelc
+taxonomy: taxonomy/weld.yaml
+task: image_level
+# 与 configs/weld.yaml 同数据、同任务、同验收线，唯一差别是分数从哪来：
+# 那份读检测器的热力图峰值（要权重），这份拿 patch 与正常图记忆库的距离（不要权重）。
+score:
+  source: patchcore
+  size: 256            # 原图缩到 256² 再取 patch，与 Lab 12 的 192² 同量级
+  build_from: train    # 记忆库只用 training 里的 NoDifetto
+  max_images: 40       # 40 张正常图；放大只会让库变稠，不会让它变对
+  patch: 5
+  stride: 4
+  local_avg: 31
+  coreset: 0.01
+  coreset_method: kcenter
+  knn: 1
+  top_frac: 0.01
+splits: {train: train, valid: valid, test: test}
+seeds: [0]
+acceptance:
+  auc:
+    bar: 0.70
+    source: 判断（本书）——与 configs/weld.yaml 同一条线；0.5 等于瞎猜，0.70 才算显示出可用的排序能力
+operating_point:
+  budget: 0.05
+  rule: quantile_of_negatives@5%
+  chosen_on: valid

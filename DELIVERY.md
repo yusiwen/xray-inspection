@@ -15,7 +15,7 @@
 | Lab | 16 个（16 章各一个），17 个可执行脚本 | `python3 scripts/labs_smoke.py` |
 | 附录 | 10 页（A–I） | `ls src/appendix/*.md` |
 | 外部引用 | 16 条来源，全部带核验日期 | `grep -c 'kind = ' facts/refs.toml` |
-| 配套框架 | `qif/` 31 个模块、4,501 行、110 个测试 | `find qif -name '*.py'` + `pytest --collect-only` |
+| 配套框架 | `qif/` 33 个模块、5,083 行、120 个测试 | `find qif -name '*.py'` + `pytest qif/tests` |
 | 跨域实验 | 轮胎模型 → 焊缝 X 光 / 彩色表面，三份真实数据 | `labs/10-detection-train/cross_domain/report.md` |
 | 构建 | 58 页静态站点 | `mdbook build` |
 | 发布 | <https://yusiwen.cn/xray-inspection/>，push 即发布 | `.github/workflows/pages.yml` |
