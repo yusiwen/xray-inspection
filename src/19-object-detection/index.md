@@ -12,6 +12,12 @@
 
 所以这一章的判断都围绕一个三角：tile 多大、输入多大、模型下采样几倍。三者定了，缺陷在特征图上占几格就定了；这个格子数小于 2，后面所有调参都是在噪声里找信号。检测器家族、锚框、NMS 这些内容照样讲，但每个都落回这个数。
 
+**直觉一，检测是分类加定位，两种错走两条路进指标。** 分类错，分数落到别的类上，那条真值直接算漏检；定位错，框还在、分数也高，只有 IoU 掉到门限以下才转为漏检。同一个 mAP 可能来自分类很准的模型，也可能来自框很稳的模型。
+
+**直觉二，小目标的问题不在容量，在下采样之后还剩几个像素。** 39 px 的缺陷在 stride 8 上 4.9 格，在 stride 32 上只剩 1.2 格（算术）。连一个整格都盖不满时，同一个采样点要同时回答「有没有」和「多大」，加参数只是往被抹平的信号上加算力。
+
+**直觉三，mAP 对小目标不敏感，因为它沿分数轴积分。** AP 把每个召回水平上的精度乘进面积，等于容许低分端堆假框，只要高分端排序还对面积就还在。小目标的漏检落在曲线右端，被低分端摊薄，而产线要的正是那一段。
+
 ## 要点
 
 - [ ] 两阶段与单阶段、anchor 与 anchor-free、YOLO 家族与 RT-DETR 的取舍
@@ -70,6 +76,10 @@ tile 是 1280 但你 resize 到 640 输入，等于把图像缩小一半，有�
 
 这一行最常见的隐形错误是训练和推理的 resize 不一致：训练时把 640 的 tile 放大到 1280 喂进去（以为“分辨率更高更好”），推理时图省事直接喂 640。放大不增加任何信息，只增加计算；而你的验证指标会因为这个不一致而虚高或虚低，你却找不到原因。修法是在配置里只写一个 `input_px`，切图和推理共用。
 
+把这条链算到底。输入 2000 px，stride 8 的特征图边长 2000÷8=250 格，stride 16 是 125 格（算术）。48×39 的中位缺陷在 stride 8 上占 6×5 格（48÷8=6、39÷8=4.9），在 stride 16 上占 3×2 格（48÷16=3、39÷16=2.4；格数向下取整）。只差一级下采样，盖住的格子从 30 掉到 6 个。
+
+由此有一条判据（判断）：**缺陷在最终特征图上不足 2 格时，这一路检测器基本训不出来。** 不是模型不够大，是「有没有」和「多大」被挤进同一个采样点：后者靠相邻格子的响应差回归，邻居全是背景时没有参照。
+
 ### 要点 4 · 锚框与标签分配（IoU 阈值、simOTA/TAL），为什么小目标标签分配格外难
 
 标签分配决定“哪个预测格子负责哪个标注框”。传统做法用 IoU 阈值：与标注框 IoU 超过 0.5 的锚框算正样本。问题在于 IoU 对偏移的敏感度与目标尺寸成反比：
@@ -82,17 +92,40 @@ tile 是 1280 但你 resize 到 640 输入，等于把图像缩小一半，有�
 
 同样偏 4 px，39 px 的目标还有 0.81 的 IoU，8 px 的目标已经掉到 0.33。也就是说，0.5 这个阈值对 8 px 的目标等于“定位误差必须小于 4 px”，而 8 px 目标的人工标注本身就有 ±2 px 量级的边界分歧（判断：按我在标注工具里反复量的经验；用第 15 章的双标流程取两个人的框算一次 IoU，就能换算成 px）。你可能在要求模型比标注更准。
 
+拿一个目标算一遍。48×39 的缺陷面积 1872 px²，与八个锚框逐一对 IoU（举例，按完全对齐算）：
+
+| 锚框 | 面积 | 与 48×39 的 IoU | 过 0.5 |
+|---|---|---|---|
+| 16×16 | 256 | 0.137 | 否 |
+| 24×24 | 576 | 0.308 | 否 |
+| 32×24 | 768 | 0.410 | 否 |
+| 32×32 | 1024 | 0.547 | 是 |
+| 40×32 | 1280 | 0.684 | 是 |
+| 48×48 | 2304 | 0.812 | 是 |
+| 64×48 | 3072 | 0.609 | 是 |
+| 64×64 | 4096 | 0.457 | 否 |
+
+一个锚框对一个目标能达到的最高 IoU 是「小面积÷大面积」，交集超不过小的那个框。所以 64×64 的上限是 1872÷4096=0.457，摆得再正也过不了 0.5，永远分不到正样本；16×16 的上限是 256÷1872=0.137（算术）。八个里四个过线，正样本密度被锚框尺寸定死，与网络大小无关。
+
+**常见错法：为了给小目标凑正样本，把 IoU 阈值从 0.5 降到 0.3。** 24×24 的框（0.308）确实过线了，可 IoU 0.3 的框要回归到真值得挪大半个身位：分类头学「有点像」，回归头学「挪很远」，两条梯度打架，大目标的定位先塌。
+
 现代检测器用动态分配绕开这个死结：simOTA 与 TAL（task-aligned assignment）按 `分类分^α × IoU^β` 排序，给每个目标挑前 k 个预测当正样本，k 随目标大小变。它的好处是小目标也能拿到足够多的正样本，不会因为 IoU 阈值一个都匹配不上。代价是训练前期分类分不可靠，正样本集合每步都在变，学习率要小一点。你要是用 YOLOv8 之后的版本，这层已经默认打开了，不用自己实现，但要知道它在，否则换回旧版本后小目标召回掉一截，你找不到原因（判断：掉的幅度取决于你的目标尺寸分布，得在自己的数据上比一次）。
 
 ### 要点 5 · NMS 与合并：一个缺陷被多块检出、跨 tile 重复检出的处理
 
 一个缺陷会被检出多次，来源有两个：同一块 tile 里相邻格子都预测它，以及相邻 tile 都覆盖到它。前者靠 NMS（non-maximum suppression，非极大值抑制）解决，后者靠回映射后的全局合并解决。两件事别混在一起做。
 
+先把 NMS 算清楚。两个框分数 0.8 与 0.7，重叠 IoU 0.62，阈值 0.5：0.62>0.5，低分的被删，只留 0.8（算术）。换一对 IoU 0.45：0.45<0.5，两个都留。0.45 这一对也许真是一个缺陷被两个格子各猜了一半，NMS 选择不判——阈值是一条线，线两边行为相反；密集缺陷被误删，正因它们的框天生重叠。
+
+**NMS 按类别分开做。** 一个人旁边放着一只包，两个框高度重叠，若跨类一起压，分数低的那个类整个消失，而它们本该同时存在。类内 NMS 是主流框架的默认，自己写后处理最容易漏。
+
 跨 tile 的正确做法不是“先 NMS 再合并”，而是先回映射到原图坐标，再做一次全局 NMS。更省事也更可靠的一条规则是：**只保留中心点落在本 tile 内的检出**。每个缺陷只会有一个 tile 的中心落在它身上，天然不重复，且不需要任何阈值。这条规则的前提是切片有重叠——没有重叠时，正好压在边界上的缺陷会被两个 tile 各切一半，两边都不完整。
 
-半缺陷框的合并要用相交比而不是 IoU。一个被切成两半的缺陷，大的一半面积 100、小的一半 50，相交 40：IoU 是 40/110 约 0.36，而小的一半有 80% 落在大的里面（IoA 0.8）。用 IoU 判重会漏掉，用 IoA（相交面积比）才对。
+半缺陷框的合并要用相交比而不是 IoU。一个被切成两半的缺陷，大的一半面积 100、小的一半 50，相交 40：IoU 是 40/110 约 0.36，而小的一半有 80% 落在大的里面（IoA 0.8）。用 IoU 判重会漏掉，用 IoA（相交面积比）才对——回投到原图的那条坐标链在第 16 章，IoA 的分母取小框面积，两边谁被切都得算对。
 
 最后一种情况会伤到真阳性：密集缺陷。铸件上的气泡常常成簇出现，框之间本来就重叠，NMS 的 0.5 阈值会把簇里的大部分真缺陷抑制掉。这时把阈值提到 0.7，或者换 soft-NMS（按重叠度衰减分数而不是直接删）。这件事没有普适值，只能在你的数据上扫一遍看召回与重复框数的权衡。
+
+**常见错法：把跨 tile 的重复框直接丢给 NMS。** 半缺陷的两个框 IoU 只有 0.3 到 0.4，NMS 一个都不压，重复检出全留着；反过来，两个真挨着的缺陷 IoU 到 0.6，NMS 删掉一个真阳性。修法是先回投、按中心点归属或按 IoA 合并，剩下的才做类内 NMS。
 
 ### 要点 6 · 指标：mAP 的陷阱（对小目标不敏感），改用逐类召回 @ 固定 FPR
 
@@ -103,6 +136,99 @@ mAP 的问题不是它算错了，是它把你的两类错误混成了一个数�
 可执行的替代指标有两个：**逐类召回 @ 固定误报**，以及按尺寸分档的召回。误报的分母必须写清楚，因为有两种完全不同的口径——框级（每张图多少个误报框）与判定级（每张图有多少次被判不合格）。行业对误报的期望是 5% 以下{R9}，那是判定级；而一张图里有 20 个框，只要 1 个越过判定阈值就是一次误报。所以框级 0.5 个每图，换算成判定级是 1-(1-0.025)^20，约 40%（算术，按每图 20 框、每框独立误报 0.5/20 估计）。这两个数不说清，你和客户永远在谈两件事。
 
 分档本身的边界也要固定下来，否则两次报告不可比：我建议 32 px 与 64 px 两条线，因为 32 px 大约等于 stride 8 的四倍、也是人眼在 1819 px 宽的图上还能一眼认出的下限（判断）。分档值写进报告模板，别每次临场决定。
+
+mAP 一张纸就能算完。举例：3 个真值分在 3 张图里，5 个预测分数 0.9 到 0.5，第 2 与第 4 个是假框（与任何真值的 IoU 都不到 0.5），其余三个各命中一个真值。按分数从高到低逐行累加，精度＝TP÷已判、召回＝TP÷真值总数：
+
+| 序 | 分数 | 判定 | 累加 TP | 累加 FP | 精度 | 召回 |
+|---|---|---|---|---|---|---|
+| 1 | 0.9 | TP | 1 | 0 | 1.000 | 1/3 |
+| 2 | 0.8 | FP | 1 | 1 | 0.500 | 1/3 |
+| 3 | 0.7 | TP | 2 | 1 | 0.667 | 2/3 |
+| 4 | 0.6 | FP | 2 | 2 | 0.500 | 2/3 |
+| 5 | 0.5 | TP | 3 | 2 | 0.600 | 1 |
+
+AP 是每段召回台阶乘上它跨过的召回增量。按 COCO 全点插值先取精度包络（从右往左取「该召回及以右的最大精度」），三个 TP 处为 1.000、0.667、0.600；真值把召回轴三等分，AP = (1.000+0.667+0.600)÷3 = 0.756（算术，numpy 101 点为 0.7564）。台阶等宽时「三个 TP 的精度取平均」恰好同值，真值数不是 3 就没这个巧合。
+
+<figure>
+<svg viewBox="0 0 760 366" width="100%" role="img" aria-label=" 五个预测逐行累加，精度召回阶梯的阴影面积等于 AP ">
+<text x="380" y="24" font-size="13" fill="currentColor" text-anchor="middle">阴影面积 = AP = 0.756</text>
+<text x="24" y="58" font-size="12" fill="currentColor" opacity="0.7">序</text>
+<text x="62" y="58" font-size="12" fill="currentColor" opacity="0.7">分数</text>
+<text x="118" y="58" font-size="12" fill="currentColor" opacity="0.7">判定</text>
+<text x="166" y="58" font-size="12" fill="currentColor" opacity="0.7">ΣTP</text>
+<text x="208" y="58" font-size="12" fill="currentColor" opacity="0.7">ΣFP</text>
+<text x="248" y="58" font-size="12" fill="currentColor" opacity="0.7">精度</text>
+<text x="300" y="58" font-size="12" fill="currentColor" opacity="0.7">召回</text>
+<line x1="20" y1="68" x2="344" y2="68" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+<rect x="20" y="80" width="324" height="20" fill="currentColor" fill-opacity="0.11"/>
+<rect x="20" y="128" width="324" height="20" fill="currentColor" fill-opacity="0.11"/>
+<text x="24" y="95" font-size="12" fill="currentColor">1</text>
+<text x="62" y="95" font-size="12" fill="currentColor">0.9</text>
+<text x="118" y="95" font-size="12" fill="currentColor">TP</text>
+<text x="166" y="95" font-size="12" fill="currentColor">1</text>
+<text x="208" y="95" font-size="12" fill="currentColor">0</text>
+<text x="248" y="95" font-size="12" fill="currentColor">1.000</text>
+<text x="300" y="95" font-size="12" fill="currentColor">1/3</text>
+<text x="24" y="119" font-size="12" fill="currentColor">2</text>
+<text x="62" y="119" font-size="12" fill="currentColor">0.8</text>
+<text x="118" y="119" font-size="12" fill="currentColor">FP</text>
+<text x="166" y="119" font-size="12" fill="currentColor">1</text>
+<text x="208" y="119" font-size="12" fill="currentColor">1</text>
+<text x="248" y="119" font-size="12" fill="currentColor">0.500</text>
+<text x="300" y="119" font-size="12" fill="currentColor">1/3</text>
+<text x="24" y="143" font-size="12" fill="currentColor">3</text>
+<text x="62" y="143" font-size="12" fill="currentColor">0.7</text>
+<text x="118" y="143" font-size="12" fill="currentColor">TP</text>
+<text x="166" y="143" font-size="12" fill="currentColor">2</text>
+<text x="208" y="143" font-size="12" fill="currentColor">1</text>
+<text x="248" y="143" font-size="12" fill="currentColor">0.667</text>
+<text x="300" y="143" font-size="12" fill="currentColor">2/3</text>
+<text x="24" y="167" font-size="12" fill="currentColor">4</text>
+<text x="62" y="167" font-size="12" fill="currentColor">0.6</text>
+<text x="118" y="167" font-size="12" fill="currentColor">FP</text>
+<text x="166" y="167" font-size="12" fill="currentColor">2</text>
+<text x="208" y="167" font-size="12" fill="currentColor">2</text>
+<text x="248" y="167" font-size="12" fill="currentColor">0.500</text>
+<text x="300" y="167" font-size="12" fill="currentColor">2/3</text>
+<text x="24" y="191" font-size="12" fill="currentColor">5</text>
+<text x="62" y="191" font-size="12" fill="currentColor">0.5</text>
+<text x="118" y="191" font-size="12" fill="currentColor">TP</text>
+<text x="166" y="191" font-size="12" fill="currentColor">3</text>
+<text x="208" y="191" font-size="12" fill="currentColor">2</text>
+<text x="248" y="191" font-size="12" fill="currentColor">0.600</text>
+<text x="300" y="191" font-size="12" fill="currentColor">1</text>
+<line x1="430" y1="300" x2="737" y2="300" stroke="currentColor" stroke-width="1.4"/>
+<line x1="430" y1="300" x2="430" y2="64" stroke="currentColor" stroke-width="1.4"/>
+<polygon points="430,300 430,70 530,70 530,147 630,147 630,162 730,162 730,300" fill="currentColor" fill-opacity="0.16"/>
+<path d="M430,70 H530 V147 H630 V162 H730" fill="none" stroke="currentColor" stroke-width="2"/>
+<line x1="530" y1="300" x2="530" y2="147" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"/>
+<line x1="630" y1="300" x2="630" y2="162" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"/>
+<text x="430" y="318" font-size="12" fill="currentColor" text-anchor="middle">0</text>
+<text x="530" y="318" font-size="12" fill="currentColor" text-anchor="middle">1/3</text>
+<text x="630" y="318" font-size="12" fill="currentColor" text-anchor="middle">2/3</text>
+<text x="730" y="318" font-size="12" fill="currentColor" text-anchor="middle">1</text>
+<text x="422" y="304" font-size="12" fill="currentColor" text-anchor="end">0</text>
+<text x="422" y="193" font-size="12" fill="currentColor" text-anchor="end">0.5</text>
+<text x="422" y="74" font-size="12" fill="currentColor" text-anchor="end">1</text>
+<text x="585" y="340" font-size="12" fill="currentColor" text-anchor="middle">召回</text>
+<text x="430" y="52" font-size="12" fill="currentColor" text-anchor="start">精度</text>
+</svg>
+</figure>
+
+图 19-2 · 一次 mAP 的逐步计算：左表逐行累加，灰底两行为假框；右侧阶梯的阴影面积 (1.000+0.667+0.600)÷3 = 0.756 就是 AP。构造示意。
+
+同一份数据换口径就变了。每图 0.5 个假框，3 张图共 1.5 个，取整只剩 1 个。阈值全类统一，不能只留真框，只能从高往低截：
+
+| 阈值 | 保留预测 | TP | FP | 召回 | 假框/图 |
+|---|---|---|---|---|---|
+| 0.9 | 1 | 1 | 0 | 0.333 | 0 |
+| 0.8 | 2 | 1 | 1 | 0.333 | 0.333 |
+| 0.7 | 3 | 2 | 1 | 0.667 | 0.333 |
+| 0.6 | 4 | 2 | 2 | 0.667 | 0.667 |
+
+阈值 0.7 是预算内最好的点：召回 0.667、假框 0.333 每图。它减 AP 0.756 没有意义——差的 0.089 不是性能：AP 是面积，一个假框只压低一小段；召回是单点，一个假框顶穿预算，阈值以下的命中一起被砍。真数据上假框几十个，同一个模型就是 AP 0.308 对召回 0.0779。
+
+**常见错法：把 AP 当验收门槛。** 「mAP 不低于 X」写进合同，投标方优化分数轴左半段，产线拿到的是右端的漏检。反过来只报召回不报预算：5 个假框每图 48%，没人知道能不能用。预算与阈值必须和数字写在同一行。
 
 Lab 10 把这套指标实现一遍：你会看到预算一换召回就从 7% 走到 48%，也会看到尺寸分档先反映类别构成，而不是尺寸。
 
