@@ -3,7 +3,7 @@ title = "X 光缺陷检测：从零到上线"
 authors = ["Siwen Yu"]
 language = "zh-CN"
 src = "src"
-description = "从认识工件与缺陷开始，一步步造出能进产线的 X 光缺陷检测系统：测量、数据、算法、评测、系统、上线与合同。主线实例是轮胎 X 光片，第二实例是焊缝射线片"
+description = "从认识工件与缺陷开始，一步步造出能进产线的 X 光缺陷检测系统：测量、数据、算法、评测、系统、上线与合同。主线实例是轮胎 X 光片，第二实例是焊缝射线片，第三实例是电池卷绕的 18650 切片"
 
 [output.html]
 site-url = "/xray-inspection/"
