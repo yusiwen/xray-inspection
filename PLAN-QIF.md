@@ -1,6 +1,6 @@
 # PLAN-QIF · 从轮胎案例到通用质检框架
 
-> 状态：**P1 完成**（T1–T12 全部落地，无留白，见 §14）。
+> 状态：**P1 完成**（T1–T12 全部落地，无留白，见 §14）；**P2 完成**（§10）；**P3-lite 已落地**——异常分数由框架自己算（§「P3 探针二」），服务化与复核 UI 仍属 P3，等第二个真实客户。
 > 关联：`DELIVERY.md`（现有能力边界）、`AUTHORING.md`（写作纪律）、`labs/*/report/`（全部实测数字）。
 > 结论先行：**做，但拆成两件产物、一份契约；第一阶段的验收标准是「数字逐位不变」，不是「架构更漂亮」。**
 
@@ -581,7 +581,7 @@ operating_point:
 | T9 runner | 完成 | 三条 `--eval-only` 均产出可校验的证据包 |
 | T10 回归门禁 | 完成（检测 + 跨域） | 三个种子 mAP/top1/召回逐位复现；跨域 0.824 / 0.573 复现 |
 | T11 文档 | 完成 | `qif/README.md` 五步接入 + 三条「不做」 |
-| T12 收尾 | 完成 | `verify.sh --with-qif` 会跑 80 个测试（书本体仍只需 15 秒） |
+| T12 收尾 | 完成 | `verify.sh --with-qif` 会跑 120 个测试（书本体仍只需 15 秒）；CI 的 framework job 跑其中不需要 torch 与数据的 70 个（30 个跳过） |
 | P2-a 规则库 | 完成 | 三种任务各三到四条规则，含朴素 `fixed_0.5`；`operating.doc()` 存全表与相对基准的差，`require_doc()` / `verify()` 两头都拒绝单规则标定 |
 | P2-b 多 seed | 完成 | `seeds:` 或 `--seeds`；逐 seed 结果 + `aggregate`（mean/sd/min/max），判据作用于均值；声称多 seed 却没有 spread 块会被 `verify()` 拦下 |
 | P2-c 验收判据 | 完成 | `qif/acceptance.py`：判据带 `source`，verdict/gap 只在 `evaluate()` 一处算，`require_sources()` 把「这个 0.5 哪来的」变成启动错误 |

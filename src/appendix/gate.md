@@ -24,6 +24,9 @@
 | 中文标点 | 中文里用 ASCII 引号、逗号、分号、冒号 | 用错全角与半角之外的排版问题 |
 | 表格形状 | 某行竖线数与表头不一致 | 表格内容对不对 |
 | 目录链接 | `SUMMARY.md` 指向不存在的文件 | 文件内容是不是空的 |
+| 页内链接 | 正文链接按本页目录解析后仍找不到目标（第几层目录都算对） | 目标文件内容对不对 |
+| 图的位置 | 正文提到「图 N-M」而那张图隔了 40 行以上才出现 | 图本身画得对不对 |
+| 图清单 | 正文引用的 `figures/*.png` 在 `manifest.json` 里没有条目（没有 sha256 与来源） | 图里的数据是不是这一版 |
 
 被扫描的是 **git 索引里的 `.md`**（`git ls-files`），不是磁盘上的全部文件：被忽略的本地数据不算违规，但新写还没 `git add` 的页面仍然算——所以**先 `git add` 再跑门禁**。
 
@@ -58,15 +61,16 @@
 
 ## 自测：门禁自己会不会失败
 
-`python3 scripts/gate.py --selftest` 用九个已知答案的夹具证明每一条规则都会真的报错：
+`python3 scripts/gate.py --selftest` 用十二个已知答案的夹具证明每一条规则都会真的报错：
 
 ```
 clean tree · dangling citation · value drifted on the page · stale recheck_by
 dataset without url · registered but uncited · ascii quote in chinese
-table pipe mismatch · summary link dangling
+table pipe mismatch · summary link dangling · figure cited far from where it sits
+figure without manifest entry · link relative to the book root
 ```
 
-其中八个是**反例**——一个只在干净输入上跑过的检查，等于没人检查过。这条自测排在 `verify.sh` 的第一步，因为一个悄悄失去失败能力的检查器，会让它后面的每一步都报绿。
+其中十一个是**反例**——一个只在干净输入上跑过的检查，等于没人检查过。这条自测排在 `verify.sh` 的第一步，因为一个悄悄失去失败能力的检查器，会让它后面的每一步都报绿。
 
 夹具之外，2026-12-06 在**真树**上做过三次人为破坏并恢复（只改一处、跑门禁、原样写回）：
 
@@ -80,6 +84,6 @@ table pipe mismatch · summary link dangling
 
 ## 现在没做的
 
-- **没有接 CI**。`verify.sh` 是为 CI 写的（无参数、无网络、只写 `book/`），但仓库还没有远端，也没有工作流。**当前状态是“本地通过，CI 从未运行”**，这句话不能省。
+- **CI 只跑不需要 GPU 的那部分**。`verify.sh` 从 2026-12-07 起每次 push 都在 GitHub Actions 里跑（`.github/workflows/pages.yml`），跑过才发布 Pages；但 CI 没有 GPU、没装 torch，框架的回归门禁（七个 checkpoint 复算）仍只在本机跑，Lab 10 与 Lab 11 在 CI 里具名跳过。
 - **没有自动抓取来源**。所有 `verified` 都是人打开页面看一眼写下的。自动抓取会让门禁依赖网络，而门禁一旦依赖网络，“它红了”就不再等于“书错了”。
 - **没有覆盖内部一致性以外的事实**。比如“B 类缺陷不该用检测器学”是个判断，门禁不评价判断对错。

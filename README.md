@@ -31,7 +31,7 @@ uv pip install --python .venv/bin/python -r pyproject.toml   # 依赖只在这�
 mdbook serve --open
 nix develop --command mdbook serve --open   # 没有 mdbook 时用 flake 里的
 
-# 3. 全部检查（五步门禁）
+# 3. 全部检查（六步门禁）
 bash scripts/verify.sh
 ```
 
@@ -101,7 +101,7 @@ env -u PYTHONPATH .venv/bin/python -m qif.runner --config configs/tire.yaml --ev
 一个入口，任一失败即非零退出并打印失败步骤名：
 
 ```bash
-bash scripts/verify.sh              # 五步，约 15 秒
+bash scripts/verify.sh              # 六步，约 15 秒
 bash scripts/verify.sh --with-qif   # 追加框架回归，约 4 分钟（需要 GPU 与数据）
 ```
 
@@ -109,10 +109,11 @@ bash scripts/verify.sh --with-qif   # 追加框架回归，约 4 分钟（需要
 |---|---|
 | `gate.py --selftest` | 12 个用例，证明十条检查每一条都真的会报错 |
 | `gate.py` | 引用双向解析、数值漂移、复核到期、进度同步、中文标点、表格与链接 |
+| `crosscheck.py` | 跨章一致性：尺寸写法、章号、占位符、填充语、B 类误用 |
 | `probe.py` | 章节数、Lab 数、计划与实测字数，全部从目录树数出来 |
 | `labs_smoke.py` | 16 个 Lab 全部退出码 0，且与正文代码块逐行一致 |
 | `mdbook build` | 书还能不能构建成静态站点 |
-| `pytest qif/tests` | 框架从 checkpoint 复算书里已发布的数字（只有 `--with-qif` 时才跑，所以不在那五步里） |
+| `pytest qif/tests` | 框架从 checkpoint 复算书里已发布的数字（只有 `--with-qif` 时才跑，所以不在那六步里） |
 
 CI 跑的是同一份 `verify.sh`（`.github/workflows/pages.yml`）：门禁、结构、Lab、构建，通过后把 `book/` 发布到 Pages。CI 里没有 GPU，也没有装 torch，所以两个需要 torch 的 Lab 会打印 `[SKIP]` 并在摘要里被点名——**跳过的 Lab 不算通过**，这是那行日志存在的理由。
 
