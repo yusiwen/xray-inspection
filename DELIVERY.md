@@ -19,7 +19,7 @@
 | 跨域实验 | 轮胎模型 → 焊缝 X 光 / 彩色表面，三份真实数据 | `labs/10-detection-train/cross_domain/report.md` |
 | 构建 | 58 页静态站点 | `mdbook build` |
 | 发布 | <https://yusiwen.cn/xray-inspection/>，push 即发布 | `.github/workflows/pages.yml` |
-| 提交 | 61 次 | `git log --oneline` |
+| 提交 | 不抄进表里，会自己长 | `git rev-list --count HEAD` |
 
 章节状态：**36 章全部「已复核」**。第 1 章是最后补上的（冷读挑过 7 处，6 处改动正文），其余 35 章冷读过一轮。
 
