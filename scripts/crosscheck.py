@@ -39,6 +39,11 @@ BCLASS_WRONG = re.compile(r"B\s*类[^。；\n]{0,40}(检测器|目标检测|YOLO
 # A sentence that names the mistake in order to forbid it is the book working.
 NEGATED = re.compile(r"不要|不能|不许|不该|不应|禁止|而非|而不是|注定|必败|死法|错误|败|打转|卡住|上限|加数据没用")
 
+# 业务词表：含「待补」但是正式术语，不是没写完的占位符。第 14 章用「打标待补」
+# 说条码读不到时怎么降级（barcode 置空 + pending_barcode，进补录队列）。
+# 再遇到同类误报就加词，不要放宽 LEFTOVER 正则——放宽会同时放过真的占位符。
+ALLOWED_LEFTOVERS = ("打标待补",)
+
 
 def strip_code(md: str) -> str:
     """Blank fenced blocks and inline code, keeping line numbers aligned."""
@@ -50,6 +55,13 @@ def strip_code(md: str) -> str:
             continue
         out.append("" if fence else re.sub(r"`[^`]*`", "", line))
     return "\n".join(out)
+
+
+def mask_allowed(line: str) -> str:
+    """Blank the business terms that happen to contain a placeholder word."""
+    for phrase in ALLOWED_LEFTOVERS:
+        line = line.replace(phrase, "")
+    return line
 
 
 def files() -> list[Path]:
@@ -76,7 +88,7 @@ def main(argv: list[str]) -> int:
             for num in REF.findall(line):
                 if int(num) not in chapters:
                     findings.append(f"{rel}:{i}: 引用了不存在的第 {num} 章")
-            if m := LEFTOVER.search(line):
+            if m := LEFTOVER.search(mask_allowed(line)):
                 findings.append(f"{rel}:{i}: 残留占位符 {m.group(0)!r}")
             for phrase in FILLER:
                 if phrase in line:

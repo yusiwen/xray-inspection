@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # The book's only entry point for verification. Non-zero on any failure.
-#   bash scripts/verify.sh              书本身的五步（秒级）
+#   bash scripts/verify.sh              书本身的六步（秒级）
 #   bash scripts/verify.sh --with-qif   另加 qif 框架的回归门禁（约 4 分钟，需 GPU + 数据）
-# CI would run this unchanged; today it runs from a laptop, which is why it writes nothing
-# outside book/.
+# CI runs this unchanged (.github/workflows/pages.yml); it writes nothing outside book/.
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -27,6 +26,7 @@ run() {
 # reports success for every step after it.
 run "gate selftest"        python3 scripts/gate.py --selftest
 run "quality gate"         python3 scripts/gate.py --quiet
+run "cross-chapter checks" python3 scripts/crosscheck.py --quiet
 run "counts and structure" python3 scripts/probe.py --quiet
 run "labs: every lab runs" python3 scripts/labs_smoke.py --quiet
 
